@@ -2,3 +2,9 @@ name = "CaputoDiffEq"
 uuid = "00a5ba0d-e31b-463d-9443-c37d5d20c999"
 authors = ["David Gómez-Castro <david@gomezcastro.xyz>"]
 version = "0.1.0"
+
+[deps]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[compat]
+Test = "1.11.0"

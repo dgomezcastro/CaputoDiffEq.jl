@@ -10,8 +10,6 @@ Solution of
 ```
 using predictor-corrector Adams method from 
 [K. Diethelm, N. J. Ford, and A. D. Freed, 2002] 
-
-Returns (t, U) where U[j] ≈ u(t_j)
 """
 struct PredictorCorrector{tType} <: CaputoDiffEqAlgorithm where {tType}
     dt::tType
@@ -25,33 +23,31 @@ function solve(prob::CaputoDEProblem{uType,tType}, alg::PredictorCorrector{tType
     p = prob.p
     dt = alg.dt
 
-    t = collect(0.0:dt:T)
+    t = [k * dt for k = 0:ceil(Int64, T / dt)]
 
     C1 = dt^α / gamma(α + 2.0)
     C2 = dt^α / gamma(α + 1.0)
 
-    f_at_t0::uType = f(u0, p, 0.0)
-
     u = Vector{uType}(undef, length(t))
+    fs = Vector{uType}(undef, length(t))
     u[1] = u0
+    fs[1] = f(u0, p, 0.0)
 
     for k in 1:(length(t)-1)
         j = 1
         b = C2 * ((k - j + 1.0)^α - (k - j)^α) # (t_k^{α} - t_{k-1}^{α})/...
-        u_P::uType = b * f_at_t0 # Predictor step
+        u_P::uType = b * fs[1] # Predictor step
 
         a = C1 * (k^(α + 1.0) - (k - α) * (k + 1)^α)
-        u[k+1] = a * f_at_t0
+        u[k+1] = a * fs[1]
         for j in 2:k
-            f_at_tj = f(u[j], p, t[j])
-
             b = C2 * ((k - j + 1.0)^α - (k - j)^α)
-            u_P = u_P + b * f_at_tj
-
+            u_P = u_P + b * fs[j]
             a = C1 * ((k + 2 - j)^(α + 1) + (k - j)^(α + 1) - 2 * (k - j + 1)^(α + 1))
-            u[k+1] = u[k+1] + a * f_at_tj
+            u[k+1] = u[k+1] + a * fs[j]
         end
         u[k+1] = u[k+1] + C1 * f(u_P, p, t[k+1])
+        fs[k+1] = f(u[k+1], p, t[k+1])
     end
     return CaputoDESolution(u, t)
 end

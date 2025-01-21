@@ -32,6 +32,7 @@ end
 abstract type CaputoDiffEqAlgorithm end
 
 export solve
+include("algorithms/explicit_Euler.jl")
 include("algorithms/predictor_corrector.jl")
 
 end # module CaputoDiffEq

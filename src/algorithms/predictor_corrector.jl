@@ -29,25 +29,25 @@ function solve(prob::CaputoDEProblem{uType,tType}, alg::PredictorCorrector{tType
     C2 = dt^α / gamma(α + 1.0)
 
     u = Vector{uType}(undef, length(t))
-    fs = Vector{uType}(undef, length(t))
+    g = Vector{uType}(undef, length(t)) # g[j] = f(u[j],p,t[j])
     u[1] = u0
-    fs[1] = f(u0, p, 0.0)
+    g[1] = f(u[1], p, t[1])
 
     for k in 1:(length(t)-1)
         j = 1
         b = C2 * ((k - j + 1.0)^α - (k - j)^α) # (t_k^{α} - t_{k-1}^{α})/...
-        u_P::uType = b * fs[1] # Predictor step
+        u_P::uType = b * g[1] # Predictor step
 
-        a = C1 * (k^(α + 1.0) - (k - α) * (k + 1)^α)
-        u[k+1] = a * fs[1]
+        a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
+        u[k+1] = a * g[1]
         for j in 2:k
             b = C2 * ((k - j + 1.0)^α - (k - j)^α)
-            u_P = u_P + b * fs[j]
+            u_P = u_P + b * g[j]
             a = C1 * ((k + 2 - j)^(α + 1) + (k - j)^(α + 1) - 2 * (k - j + 1)^(α + 1))
-            u[k+1] = u[k+1] + a * fs[j]
+            u[k+1] = u[k+1] + a * g[j]
         end
         u[k+1] = u[k+1] + C1 * f(u_P, p, t[k+1])
-        fs[k+1] = f(u[k+1], p, t[k+1])
+        g[k+1] = f(u[k+1], p, t[k+1])
     end
     return CaputoDESolution(u, t)
 end

@@ -17,13 +17,13 @@ using DiffEqBase, OrdinaryDiffEq
 struct WeakLocal <: CaputoDiffEqAlgorithm
     weak_local_approximation::WeakLocalApproximation
     ode_solver::DiffEqBase.AbstractODEAlgorithm
-    function WeakLocal(α, T, N)
-        weaklocal = WeakLocalApproximationJaber2019(α, N, T)
+    function WeakLocal(α, m, n)
+        weaklocal = WeakLocalApproximationBB2023(α, m, n)
         return new(weaklocal, Tsit5())
     end
-    function WeakLocal(α, T)
-        return WeakLocal(α, T, 10)
-    end
+    # function WeakLocal(α, T)
+    #     return WeakLocal(α, T, 10)
+    # end
 
 end
 

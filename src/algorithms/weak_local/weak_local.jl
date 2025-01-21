@@ -14,17 +14,13 @@ using explicit weak local approximation and a solver from OrdinaryDiffEq.jl
 """
 
 using DiffEqBase, OrdinaryDiffEq
+
 struct WeakLocal <: CaputoDiffEqAlgorithm
     weak_local_approximation::WeakLocalApproximation
     ode_solver::DiffEqBase.AbstractODEAlgorithm
-    function WeakLocal(α, m, n)
-        weaklocal = WeakLocalApproximationBB2023(α, m, n)
-        return new(weaklocal, Tsit5())
+    function WeakLocal(weak_local_approximation::WeakLocalApproximation, ode_solver::DiffEqBase.AbstractODEAlgorithm)
+        return new(weak_local_approximation, ode_solver)
     end
-    # function WeakLocal(α, T)
-    #     return WeakLocal(α, T, 10)
-    # end
-
 end
 
 """
@@ -61,8 +57,14 @@ include("BayerBreneis.jl")
 
 
 function solve(prob::CaputoDEProblem{uType,tType}, alg::WeakLocal)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType}
+    if abs(prob.α - alg.weak_local_approximation.α) > 1e-2
+        throw(ValueError("α in Problem and Solver do not match"))
+    end
+    if uType <: Array
+        @warn "Weak local solvers cannot be used for systems. Arrays with non-number element types, such as `Array{Array{Float64}}`, are not supported by the OrdinaryDiffEq.jl. This could be fixed by using, for example, RecursiveArrays"
+    end
+
     f = prob.f
-    α = prob.α
     tspan = (0.0, prob.T)
     u0 = prob.u0
 
@@ -71,8 +73,7 @@ function solve(prob::CaputoDEProblem{uType,tType}, alg::WeakLocal)::CaputoDESolu
     u_from_v = v -> sum(c .* v) # u = \sum_i c_i v[i]
 
     # Pick v0 such that sum(c .* v0) = u0
-    v0 = Vector{uType}(undef, length(c))
-    v0 .= 0.0 * u0
+    v0 = [0.0 * u0 for i in eachindex(c)]
     v0[1] = prob.u0 / c[1]
 
     F = (v, p, t) -> [-γ[i] * (v[i] - v0[i]) + f(u_from_v(v), p, t) for i in eachindex(c)]

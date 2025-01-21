@@ -7,6 +7,9 @@ mutable struct WeakLocalApproximationBB2023 <: WeakLocalApproximation
     c::Vector{Float64}
     γ::Vector{Float64}
     function WeakLocalApproximationBB2023(α, m, n)
+        if !(0.5 < α ≤ 1)
+            throw(ValueError("Invalid α=$α"))
+        end
         weak_markovian = new(α, m, n, [], [])
         generate_weights!(weak_markovian)
         return weak_markovian

@@ -31,6 +31,7 @@ end
 
 abstract type CaputoDiffEqAlgorithm end
 
+import OrdinaryDiffEq: solve
 export solve
 include("algorithms/explicit_Euler.jl")
 include("algorithms/predictor_corrector.jl")

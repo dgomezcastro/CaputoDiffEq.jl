@@ -34,5 +34,6 @@ abstract type CaputoDiffEqAlgorithm end
 export solve
 include("algorithms/explicit_Euler.jl")
 include("algorithms/predictor_corrector.jl")
+include("algorithms/weak_local/weak_local.jl")
 
 end # module CaputoDiffEq

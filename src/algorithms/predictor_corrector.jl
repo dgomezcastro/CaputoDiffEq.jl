@@ -15,7 +15,10 @@ struct PredictorCorrector{tType} <: CaputoDiffEqAlgorithm where {tType}
     dt::tType
 end
 
-function solve(prob::CaputoDEProblem{uType,tType}, alg::PredictorCorrector{tType})::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
+function solve(
+    prob::CaputoODEProblem{uType,tType},
+    alg::PredictorCorrector{tType},
+)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
     f = prob.f
     α = prob.α
     T = prob.T
@@ -33,14 +36,14 @@ function solve(prob::CaputoDEProblem{uType,tType}, alg::PredictorCorrector{tType
     u[1] = u0
     g[1] = f(u[1], p, t[1])
 
-    for k in 1:(length(t)-1)
+    for k = 1:(length(t)-1)
         j = 1
         b = C2 * ((k - j + 1.0)^α - (k - j)^α) # (t_k^{α} - t_{k-1}^{α})/...
         u_P::uType = b * g[1] # Predictor step
 
         a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
         u[k+1] = a * g[1]
-        for j in 2:k
+        for j = 2:k
             b = C2 * ((k - j + 1.0)^α - (k - j)^α)
             u_P = u_P + b * g[j]
             a = C1 * ((k + 2 - j)^(α + 1) + (k - j)^(α + 1) - 2 * (k - j + 1)^(α + 1))

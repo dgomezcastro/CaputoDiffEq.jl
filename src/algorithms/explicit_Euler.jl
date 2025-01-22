@@ -14,7 +14,10 @@ struct ExplicitEuler{tType} <: CaputoDiffEqAlgorithm where {tType}
     dt::tType
 end
 
-function solve(prob::CaputoDEProblem{uType,tType}, alg::ExplicitEuler{tType})::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
+function solve(
+    prob::CaputoODEProblem{uType,tType},
+    alg::ExplicitEuler{tType},
+)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
     f = prob.f
     α = prob.α
     T = prob.T
@@ -31,11 +34,11 @@ function solve(prob::CaputoDEProblem{uType,tType}, alg::ExplicitEuler{tType})::C
     u[1] = u0
     fs[1] = f(u0, p, 0.0)
 
-    for k in 1:(length(t)-1)
+    for k = 1:(length(t)-1)
         j = 1
         b = C2 * ((k - j + 1.0)^α - (k - j)^α)
         u[k+1] = b * fs[1]
-        for j in 2:k
+        for j = 2:k
             b = C2 * ((k - j + 1.0)^α - (k - j)^α)
             u[k+1] = u[k+1] + b * fs[j]
         end

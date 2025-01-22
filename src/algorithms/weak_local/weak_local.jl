@@ -69,7 +69,7 @@ end
 export IMEXEuler
 
 function solve(
-    prob::CaputoDEProblem{uType,tType},
+    prob::CaputoODEProblem{uType,tType},
     alg::WeakLocal{IMEXEuler},
 )::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType}
     if abs(prob.α - alg.weak_local_approximation.α) > 1e-2
@@ -110,7 +110,7 @@ end
 Use OrdinaryDiffEq.jl to solve the system. This is less efficient but could be more stable.
 """
 function solve(
-    prob::CaputoDEProblem{uType,tType},
+    prob::CaputoODEProblem{uType,tType},
     alg::WeakLocal{Solver},
 )::CaputoDESolution{
     Vector{uType},

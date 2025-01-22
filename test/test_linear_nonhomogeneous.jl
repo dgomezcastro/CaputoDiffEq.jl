@@ -12,7 +12,7 @@ dt = 2.0^(-8)
 @testset "linear non-homogeneous scalar" begin
     f, u0, u_exact = exact_solution_Caputo_linear_nonhomogeneous(α)
 
-    prob = CaputoDEProblem(f, u0, α, T)
+    prob = CaputoODEProblem(f, u0, α, T)
 
     algs = [
         ExplicitEuler(dt),
@@ -38,7 +38,7 @@ using LinearAlgebra
     F = (U, p, t) -> [f(u, p, t) for u in U]
     U0 = [u0, u0]
     U_exact = t -> [u_exact(t), u_exact(t)]
-    prob = CaputoDEProblem(F, U0, α, T)
+    prob = CaputoODEProblem(F, U0, α, T)
 
     algs = [ExplicitEuler(dt), PredictorCorrector(dt)]
     for alg in algs

@@ -9,7 +9,6 @@ using OrdinaryDiffEq
 T = 1.0
 dt = 2.0^(-8)
 
-
 @testset "linear non-homogeneous scalar" begin
     f, u0, u_exact = exact_solution_Caputo_linear_nonhomogeneous(α)
 
@@ -18,8 +17,9 @@ dt = 2.0^(-8)
     algs = [
         ExplicitEuler(dt),
         PredictorCorrector(dt),
+        WeakLocal(WeakLocalApproximationBB2023(α, 3, 3), CaputoDiffEq.IMEXEuler(dt)),
         WeakLocal(WeakLocalApproximationBB2023(α, 3, 3), OrdinaryDiffEq.Tsit5()),
-        WeakLocal(WeakLocalApproximationJaber2019(α, 20, T), OrdinaryDiffEq.Tsit5())
+        WeakLocal(WeakLocalApproximationJaber2019(α, 20, T), OrdinaryDiffEq.Tsit5()),
     ]
     for alg in algs
         sol = solve(prob, alg)
@@ -40,10 +40,7 @@ using LinearAlgebra
     U_exact = t -> [u_exact(t), u_exact(t)]
     prob = CaputoDEProblem(F, U0, α, T)
 
-    algs = [
-        ExplicitEuler(dt),
-        PredictorCorrector(dt),
-    ]
+    algs = [ExplicitEuler(dt), PredictorCorrector(dt)]
     for alg in algs
         sol = solve(prob, alg)
         test_result = @test maximum(norm.(sol.u - U_exact.(sol.t))) < 2e-2

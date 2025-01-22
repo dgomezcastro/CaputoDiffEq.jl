@@ -1,5 +1,7 @@
 # Bayer-Breneis Gaussian quadrature approximation
 
+using QuadGK
+
 mutable struct WeakLocalApproximationBB2023 <: WeakLocalApproximation
     α::Float64
     m::Int64
@@ -22,8 +24,13 @@ end
 
 using Polynomials
 
-function Gaussian_basis(a::Float64, b::Float64, w::Function, m::Int64)::Tuple{Vector{Polynomial},Vector{Float64}}
-    dotw(f, g) = quadgk(x -> f(x) * g(x) * w(x), a, b, rtol=1e-8)[1]
+function Gaussian_basis(
+    a::Float64,
+    b::Float64,
+    w::Function,
+    m::Int64,
+)::Tuple{Vector{Polynomial},Vector{Float64}}
+    dotw(f, g) = quadgk(x -> f(x) * g(x) * w(x), a, b, rtol = 1e-8)[1]
 
     ps = zeros(Polynomial, m + 1)
     norms = zeros(m + 1)

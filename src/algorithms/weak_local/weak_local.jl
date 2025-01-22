@@ -1,4 +1,4 @@
-using SpecialFunctions, QuadGK, Optim
+using SpecialFunctions, LinearAlgebra
 
 export WeakLocalApproximation, WeakLocal
 
@@ -13,13 +13,18 @@ Solution of
 using explicit weak local approximation and a solver from OrdinaryDiffEq.jl
 """
 
+abstract type WeakLocalODEAlgorithm end
+
 using DiffEqBase, OrdinaryDiffEq
 
-struct WeakLocal <: CaputoDiffEqAlgorithm
+struct WeakLocal{Solver} <: CaputoDiffEqAlgorithm where {Solver<:WeakLocalODEAlgorithm}
     weak_local_approximation::WeakLocalApproximation
-    ode_solver::DiffEqBase.AbstractODEAlgorithm
-    function WeakLocal(weak_local_approximation::WeakLocalApproximation, ode_solver::DiffEqBase.AbstractODEAlgorithm)
-        return new(weak_local_approximation, ode_solver)
+    ode_solver::Solver
+    function WeakLocal(
+        weak_local_approximation::WeakLocalApproximation,
+        ode_solver::Solver,
+    ) where {Solver}
+        return new{Solver}(weak_local_approximation, ode_solver)
     end
 end
 
@@ -55,8 +60,63 @@ export length_of_basis
 include("Jaber.jl")
 include("BayerBreneis.jl")
 
+"""
+Implicit-Explicit Euler scheme
+"""
+struct IMEXEuler <: WeakLocalODEAlgorithm
+    dt::Float64
+end
+export IMEXEuler
 
-function solve(prob::CaputoDEProblem{uType,tType}, alg::WeakLocal)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType}
+function solve(
+    prob::CaputoDEProblem{uType,tType},
+    alg::WeakLocal{IMEXEuler},
+)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType}
+    if abs(prob.α - alg.weak_local_approximation.α) > 1e-2
+        throw(ValueError("α in Problem and Solver do not match"))
+    end
+    if uType <: Array
+        @warn "Weak local solvers cannot be used for systems."
+    end
+
+    f = prob.f
+    u0 = prob.u0
+    p = prob.p
+    c, γ = weights(alg.weak_local_approximation)
+    n_eqs = length(c)
+
+    dt = alg.ode_solver.dt
+    t = [k * dt for k = 0:ceil(Int64, prob.T / dt)]
+
+    u = Array{uType}(undef, length(t))
+    u[1] = u0
+
+    # Pick v0 such that sum(c .* v0) = u0
+    v0 = [0.0 * u0 for i in eachindex(c)]
+    v0[1] = u0 / c[1]
+    v = copy(v0)
+
+    A = Matrix(I, n_eqs, n_eqs) + diagm(γ) * dt
+
+    for j = 2:length(t)
+        rhs = v + dt * (γ .* v0 .+ f(u[j-1], p, t))
+        v = A \ rhs
+        u[j] = sum(c .* v)
+    end
+
+    return CaputoDESolution(u, t)
+end
+
+"""
+Use OrdinaryDiffEq.jl to solve the system. This is less efficient but could be more stable.
+"""
+function solve(
+    prob::CaputoDEProblem{uType,tType},
+    alg::WeakLocal{Solver},
+)::CaputoDESolution{
+    Vector{uType},
+    Vector{tType},
+} where {uType,tType,Solver<:DiffEqBase.AbstractODEAlgorithm}
     if abs(prob.α - alg.weak_local_approximation.α) > 1e-2
         throw(ValueError("α in Problem and Solver do not match"))
     end
@@ -80,7 +140,7 @@ function solve(prob::CaputoDEProblem{uType,tType}, alg::WeakLocal)::CaputoDESolu
 
     local_prob = ODEProblem(F, v0, tspan)
 
-    sol = OrdinaryDiffEq.solve(local_prob, alg.ode_solver, reltol=1e-8, abstol=1e-8)
+    sol = OrdinaryDiffEq.solve(local_prob, alg.ode_solver, reltol = 1e-8, abstol = 1e-8)
 
     u = [u_from_v(v) for v in sol.u]
 

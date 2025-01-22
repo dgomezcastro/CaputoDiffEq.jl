@@ -5,6 +5,7 @@ version = "0.1.0"
 
 [deps]
 DiffEqBase = "2b5f629d-d688-5b77-993f-72d75c75574e"
+JuliaFormatter = "98e50ef6-434e-11e9-1051-2b60c6c9e899"
 LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 MittagLeffler = "9c257583-4f8f-53fd-abd9-c69d5080dd54"
@@ -18,6 +19,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
 DiffEqBase = "6.161.0"
+JuliaFormatter = "1.0.62"
 LaTeXStrings = "1.4.0"
 LinearAlgebra = "1.11.0"
 MittagLeffler = "1.0.0"

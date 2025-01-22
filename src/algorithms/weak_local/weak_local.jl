@@ -96,11 +96,10 @@ function solve(
     v0[1] = u0 / c[1]
     v = copy(v0)
 
-    A = Matrix(I, n_eqs, n_eqs) + diagm(γ) * dt
-
+    a = 1 ./ (ones(length(v)) + γ * dt)
     for j = 2:length(t)
         rhs = v + dt * (γ .* v0 .+ f(u[j-1], p, t))
-        v = A \ rhs
+        v = a .* rhs
         u[j] = sum(c .* v)
     end
 

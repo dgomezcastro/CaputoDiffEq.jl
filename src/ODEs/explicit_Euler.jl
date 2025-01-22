@@ -10,14 +10,14 @@ Solution of
 ```
 using explicit Adams
 """
-struct ExplicitEuler{tType} <: CaputoDiffEqAlgorithm where {tType}
+struct ExplicitEuler{tType} <: CaputoOrdinaryDiffEqAlgorithm where {tType}
     dt::tType
 end
 
 function solve(
     prob::CaputoODEProblem{uType,tType},
     alg::ExplicitEuler{tType},
-)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
+)::CaputoODESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
     f = prob.f
     α = prob.α
     T = prob.T
@@ -44,5 +44,5 @@ function solve(
         end
         fs[k+1] = f(u[k+1], p, t[k+1])
     end
-    return CaputoDESolution(u, t)
+    return CaputoODESolution(u, t)
 end

@@ -1,7 +1,11 @@
 
 module CaputoDiffEq
 
-export CaputoODEProblem, CaputoDESolution
+# Weak local approximation
+include("weak_local/weak_local.jl")
+
+# ODEs
+export CaputoODEProblem, CaputoODESolution
 
 using DiffEqBase
 """
@@ -35,17 +39,19 @@ struct CaputoODEProblem{uType,αType<:Number,tType<:Number,pType}
         return new{uType,αType,tType,pType}(f, u0, α, T, p)
     end
 end
-struct CaputoDESolution{uType,tType}
+struct CaputoODESolution{uType,tType}
     u::uType
     t::tType
 end
 
-abstract type CaputoDiffEqAlgorithm end
+
+abstract type CaputoOrdinaryDiffEqAlgorithm end
 
 import OrdinaryDiffEq: solve
 export solve
-include("algorithms/explicit_Euler.jl")
-include("algorithms/predictor_corrector.jl")
-include("algorithms/weak_local/weak_local.jl")
+include("ODEs/explicit_Euler.jl")
+include("ODEs/predictor_corrector.jl")
+
+include("ODEs/weak_local.jl")
 
 end # module CaputoDiffEq

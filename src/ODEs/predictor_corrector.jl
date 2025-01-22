@@ -11,14 +11,14 @@ Solution of
 using predictor-corrector Adams method from 
 [K. Diethelm, N. J. Ford, and A. D. Freed, 2002] 
 """
-struct PredictorCorrector{tType} <: CaputoDiffEqAlgorithm where {tType}
+struct PredictorCorrector{tType} <: CaputoOrdinaryDiffEqAlgorithm where {tType}
     dt::tType
 end
 
 function solve(
     prob::CaputoODEProblem{uType,tType},
     alg::PredictorCorrector{tType},
-)::CaputoDESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
+)::CaputoODESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
     f = prob.f
     α = prob.α
     T = prob.T
@@ -52,5 +52,5 @@ function solve(
         u[k+1] = u[k+1] + C1 * f(u_P, p, t[k+1])
         g[k+1] = f(u[k+1], p, t[k+1])
     end
-    return CaputoDESolution(u, t)
+    return CaputoODESolution(u, t)
 end

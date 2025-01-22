@@ -2,7 +2,7 @@
     "editor.wrappingIndent": "same",
     "editor.formatOnSave": true,
     "editor.formatOnSaveMode": "file",
-    "notebook.defaultFormatter": "julialang.language-julia",
+    "notebook.defaultFormatter": "singularitti.vscode-julia-formatter",
     "[julia]": {
         "editor.defaultFormatter": "singularitti.vscode-julia-formatter"
     }

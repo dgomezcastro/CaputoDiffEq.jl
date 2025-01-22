@@ -2,8 +2,9 @@
     "editor.wrappingIndent": "same",
     "editor.formatOnSave": true,
     "editor.formatOnSaveMode": "file",
-    "notebook.defaultFormatter": "singularitti.vscode-julia-formatter",
+    "notebook.formatOnSave.enabled": true,
     "[julia]": {
+        "notebook.defaultFormatter": "singularitti.vscode-julia-formatter",
         "editor.defaultFormatter": "singularitti.vscode-julia-formatter"
-    }
+    },
 }

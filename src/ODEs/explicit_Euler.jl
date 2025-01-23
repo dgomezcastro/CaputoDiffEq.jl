@@ -34,14 +34,16 @@ function solve(
     u[1] = u0
     fs[1] = f(u0, p, 0.0)
 
-    for k = 1:(length(t)-1)
+    k = 1
+    j = 1
+    u[k+1] = C2 * ((k - j + 1.0)^α - (k - j)^α) * fs[1]
+    fs[k+1] = f(u[k+1], p, t[k+1])
+
+    for k = 2:(length(t)-1)
         j = 1
-        b = C2 * ((k - j + 1.0)^α - (k - j)^α)
-        u[k+1] = b * fs[1]
-        for j = 2:k
-            b = C2 * ((k - j + 1.0)^α - (k - j)^α)
-            u[k+1] = u[k+1] + b * fs[j]
-        end
+        b = C2 * ((k - j + 1.0)^α - (k - j)^α) * fs[1]
+        bs = (C2 * ((k - j + 1.0)^α - (k - j)^α) * fs[j] for j = 2:k)
+        u[k+1] = b + sum(bs)
         fs[k+1] = f(u[k+1], p, t[k+1])
     end
     return CaputoODESolution(u, t)

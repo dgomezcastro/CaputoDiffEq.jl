@@ -46,7 +46,6 @@ function solve(
     u0 = prob.u0
     p = prob.p
     c, γ = weights(alg.weak_local_approximation)
-    n_eqs = length(c)
 
     dt = alg.ode_solver.dt
     t = [k * dt for k = 0:ceil(Int64, prob.T / dt)]
@@ -54,7 +53,7 @@ function solve(
     u = Array{uType}(undef, length(t))
     u[1] = u0
 
-    # Pick v0 such that sum(c .* v0) = u0
+    # Pick v0 such that c' * v0 = u0
     v0 = [0.0 * u0 for i in eachindex(c)]
     v0[1] = u0 / c[1]
     v = copy(v0)
@@ -63,7 +62,7 @@ function solve(
     for j = 2:length(t)
         rhs = v + dt * (γ .* v0 .+ f(u[j-1], p, t))
         v = a .* rhs
-        u[j] = sum(c .* v)
+        u[j] = c' * v
     end
 
     return CaputoODESolution(u, t)
@@ -92,19 +91,17 @@ function solve(
 
     c, γ = weights(alg.weak_local_approximation)
 
-    u_from_v = v -> sum(c .* v) # u = \sum_i c_i v[i]
-
     # Pick v0 such that sum(c .* v0) = u0
     v0 = [0.0 * u0 for i in eachindex(c)]
     v0[1] = prob.u0 / c[1]
 
-    F = (v, p, t) -> [-γ[i] * (v[i] - v0[i]) + f(u_from_v(v), p, t) for i in eachindex(c)]
+    F = (v, p, t) -> [-γ[i] * (v[i] - v0[i]) + f(c' * v, p, t) for i in eachindex(c)]
 
     local_prob = ODEProblem(F, v0, tspan)
 
     sol = OrdinaryDiffEq.solve(local_prob, alg.ode_solver, reltol = 1e-8, abstol = 1e-8)
 
-    u = [u_from_v(v) for v in sol.u]
+    u = [c' * v for v in sol.u]
 
     return CaputoODESolution(u, sol.t)
 end

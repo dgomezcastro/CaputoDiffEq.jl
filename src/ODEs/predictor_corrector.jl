@@ -43,6 +43,8 @@ function solve(
 
         a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
         u[k+1] = a * g[1]
+        # Using generators here would be worse for performance (I tried)
+        # It makes sense since generators would use two for loops in j, whereas in this way we a single for loop 
         for j = 2:k
             b = C2 * ((k - j + 1.0)^α - (k - j)^α)
             u_P = u_P + b * g[j]

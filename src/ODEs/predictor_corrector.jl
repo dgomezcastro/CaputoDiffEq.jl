@@ -36,22 +36,24 @@ function solve(
     u[1] = u0
     g[1] = f(u[1], p, t[1])
 
-    for k = 1:(length(t)-1)
-        j = 1
-        b = C2 * ((k - j + 1.0)^α - (k - j)^α) # (t_k^{α} - t_{k-1}^{α})/...
-        u_P::uType = b * g[1] # Predictor step
+    k = 1 # This case is separate to avoid empty generators
+    b = C2 * (k^α - (k - 1)^α)
+    u_P::uType = b * g[1] # Predictor step
+    a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
+    u[k+1] = a * g[1] + C1 * f(u_P, p, t[k+1])
+    g[k+1] = f(u[k+1], p, t[k+1])
+
+    for k = 2:(length(t)-1)
+        b = C2 * (k^α - (k - 1)^α)
+        summands = [C2 * ((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 2:k]
+        u_P = b * g[1] + sum(summands)
 
         a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
-        u[k+1] = a * g[1]
-        # Using generators here would be worse for performance (I tried)
-        # It makes sense since generators would use two for loops in j, whereas in this way we a single for loop 
-        for j = 2:k
-            b = C2 * ((k - j + 1.0)^α - (k - j)^α)
-            u_P = u_P + b * g[j]
-            a = C1 * ((k + 2 - j)^(α + 1) + (k - j)^(α + 1) - 2 * (k - j + 1)^(α + 1))
-            u[k+1] = u[k+1] + a * g[j]
-        end
-        u[k+1] = u[k+1] + C1 * f(u_P, p, t[k+1])
+        summands = [
+            ((k + 2 - j)^(α + 1) + (k - j)^(α + 1) - 2 * (k - j + 1)^(α + 1)) * g[j] for
+            j = 2:k
+        ]
+        u[k+1] = a * g[1] + C1 * sum(summands) + C1 * f(u_P, p, t[k+1])
         g[k+1] = f(u[k+1], p, t[k+1])
     end
     return CaputoODESolution(u, t)

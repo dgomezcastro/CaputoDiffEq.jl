@@ -1,6 +1,8 @@
 
 module CaputoDiffEq
 
+include("integral/RLIntegral.jl")
+
 # Weak local approximation
 include("weak_local/weak_local.jl")
 
@@ -46,12 +48,13 @@ end
 
 
 abstract type CaputoOrdinaryDiffEqAlgorithm end
+export CaputoOrdinaryDiffEqAlgorithm
 
 import OrdinaryDiffEq: solve
 export solve
 include("ODEs/explicit_Euler.jl")
 include("ODEs/predictor_corrector.jl")
-
+include("ODEs/RungeKutta.jl")
 include("ODEs/weak_local.jl")
 
 end # module CaputoDiffEq

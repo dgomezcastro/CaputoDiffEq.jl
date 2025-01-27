@@ -1,7 +1,8 @@
 using CaputoDiffEq
 using Test
 
-include("reference_solutions/Caputo_linear_nonhomogeneous.jl")
+## Uncomment for debugging
+# include("reference_solutions/Caputo_linear_nonhomogeneous.jl")
 
 using OrdinaryDiffEq
 

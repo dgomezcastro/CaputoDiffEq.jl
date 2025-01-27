@@ -44,9 +44,8 @@ function solve(
     g[k+1] = f(u[k+1], p, t[k+1])
 
     for k = 2:(length(t)-1)
-        b = C2 * (k^α - (k - 1)^α)
-        summands = [C2 * ((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 2:k]
-        u_P = b * g[1] + sum(summands)
+        summands = (C2 * ((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 1:k)
+        u_P = sum(summands)
 
         a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
         summands = [

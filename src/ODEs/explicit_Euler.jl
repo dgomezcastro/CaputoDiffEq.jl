@@ -34,14 +34,9 @@ function solve(
     u[1] = u0
     g[1] = f(u0, p, 0.0)
 
-    k = 1 # Done separately to avoid empty iterators
-    u[k+1] = C2 * (k^α - (k - 1)^α) * g[1]
-    g[k+1] = f(u[k+1], p, t[k+1])
-
-    for k = 2:(length(t)-1)
-        b = C2 * (k^α - (k - 1)^α) # j = 1
-        summands = (((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 2:k)
-        u[k+1] = b * g[1] + C2 * sum(summands)
+    for k = 1:(length(t)-1)
+        summands = (((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 1:k)
+        u[k+1] = C2 * sum(summands)
         g[k+1] = f(u[k+1], p, t[k+1])
     end
     return CaputoODESolution(u, t)

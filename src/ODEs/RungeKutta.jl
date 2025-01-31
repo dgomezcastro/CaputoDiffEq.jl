@@ -75,7 +75,7 @@ function solve(
         for i = 1:m
             K[i] = f(u[k] + a[i, :]' * K, p, t[k] + c[i] * dt)
         end
-        F = u0 + alg.integral(α, t[k+1], t[1:k], f.(u[1:k], p, t[1:k]))
+        F = u0 + alg.integral(α, t[k+1], view(t, 1:k), f.(view(u, 1:k), p, view(t, 1:k)))
         u[k+1] = F + dt * (b' * K)
     end
     return CaputoODESolution(u, t)

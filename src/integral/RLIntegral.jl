@@ -11,8 +11,8 @@ Computes the Riemann-Liouville integral I^alpha by piece-wise constant interpola
 function RLIntegral_generalized_piecewise_constant(
     α::Float64,
     T::tType,
-    t::Vector{tType},
-    f::Vector{fType},
+    t::Union{Vector{tType},SubArray{tType}},
+    f::Union{Vector{fType},SubArray{fType}},
 )::fType where {tType,fType}
     k = length(f)
     if length(t) != k
@@ -35,8 +35,8 @@ end
 
 function RLIntegral_piecewise_constant(
     α::Float64,
-    t::Vector{tType},
-    f::Vector{fType},
+    t::Union{Vector{tType},SubArray{tType}},
+    f::Union{Vector{fType},SubArray{fType}},
 )::fType where {fType,tType}
     return RLIntegral_generalized_piecewise_constant(α, t[end], t, f)
 end
@@ -89,7 +89,7 @@ function RLIntegral_piecewise_linear_uniform_mesh(
     α::Float64,
     T::tType,
     dt::tType,
-    f::Vector{fType}, #[f(0.0), ⋯ , f((m-1)*dt)], m = length(f)
+    f::Union{Vector{fType},SubArray{fType}}, #[f(0.0), ⋯ , f((m-1)*dt)], m = length(f)
 )::fType where {fType,tType}
     k = ceil(Int64, T / dt) - 1 # t_0 = 0, t_1 = dt, ..., t_{k+1} = T
     m = length(f)

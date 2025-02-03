@@ -52,9 +52,14 @@ export CaputoOrdinaryDiffEqAlgorithm
 
 import OrdinaryDiffEq: solve
 export solve
-include("ODEs/explicit_Euler.jl")
-include("ODEs/predictor_corrector.jl")
-include("ODEs/RungeKutta.jl")
+include("ODEs/fixed_step/explicit_Euler.jl")
+include("ODEs/fixed_step/predictor_corrector.jl")
+include("ODEs/fixed_step/RungeKutta.jl")
 include("ODEs/weak_local.jl")
+
+abstract type CaputoOrdinaryDiffEqAdaptativeAlgorithm end
+export CaputoOrdinaryDiffEqAdaptativeAlgorithm
+
+include("ODEs/adaptative/explicit_Euler_adaptative.jl")
 
 end # module CaputoDiffEq

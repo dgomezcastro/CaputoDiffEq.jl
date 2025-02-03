@@ -31,7 +31,7 @@ function solve(
     C1 = dt^α / gamma(α + 2.0)
     C2 = dt^α / gamma(α + 1.0)
 
-    u = Vector{uType}(undef, length(t))
+    u = Vector{uType}(undef, length(t)) # u[k] = u_{k+1}
     g = Vector{uType}(undef, length(t)) # g[j] = f(u[j],p,t[j])
     u[1] = u0
     g[1] = f(u[1], p, t[1])

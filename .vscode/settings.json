@@ -4,7 +4,7 @@
     "editor.formatOnSaveMode": "file",
     "notebook.formatOnSave.enabled": true,
     "[julia]": {
-        "notebook.defaultFormatter": "singularitti.vscode-julia-formatter",
-        "editor.defaultFormatter": "singularitti.vscode-julia-formatter"
+        "notebook.defaultFormatter": "julialang.language-julia",
+        "editor.defaultFormatter": "julialang.language-julia",
     },
 }

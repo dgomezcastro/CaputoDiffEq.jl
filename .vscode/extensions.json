@@ -1,7 +1,6 @@
 {
     "recommendations": [
         "julialang.language-julia",
-        "singularitti.vscode-julia-formatter",
         "bungcip.better-toml",
     ]
 }

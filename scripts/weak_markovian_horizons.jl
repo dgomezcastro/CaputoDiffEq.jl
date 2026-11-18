@@ -1,7 +1,8 @@
 # Compare legacy and practical weak-Markovian kernels across three horizons.
 # Run from the repository root:
 #   julia --project=. scripts/weak_markovian_horizons.jl [output-directory]
-# Regenerate all 8192/16384-step Riccati references; no external data are read.
+# Regenerate all Riccati references (32768/65536 graded steps by default,
+# coarse count set by CAPUTO_REFERENCE_N); no external data are read.
 using CaputoDiffEq, OrdinaryDiffEq, SpecialFunctions, MittagLeffler
 using LinearAlgebra, QuadGK, SHA, Dates, Printf
 import SciMLBase
@@ -11,8 +12,10 @@ using Plots
 const OUT=abspath(isempty(ARGS) ? joinpath(@__DIR__,"paper-horizons") : ARGS[1])
 mkpath(OUT)
 const TIME_STEPS=1024
-const COARSE_REFERENCE_STEPS=8192
-const FINE_REFERENCE_STEPS=16384
+# Same reference resolution as scripts/paper_figures.jl.
+const COARSE_REFERENCE_STEPS=parse(Int,get(ENV,"CAPUTO_REFERENCE_N","32768"))
+const FINE_REFERENCE_STEPS=2COARSE_REFERENCE_STEPS
+COARSE_REFERENCE_STEPS>=1024 || error("CAPUTO_REFERENCE_N must be at least 1024")
 const PRIMARY_RTOL,PRIMARY_ATOL=1e-11,1e-13
 const TIGHT_RTOL,TIGHT_ATOL=1e-13,1e-15
 const ALTERNATE_RTOL,ALTERNATE_ATOL=1e-12,1e-14
@@ -50,7 +53,7 @@ function finance_reference(T)
     length(ts)==fine_steps+1 && first(ts)==0 && last(ts)==T && all(>(0),diff(ts)) ||
         error("Invalid Riccati reference grid for T=$T")
     coarse_steps==COARSE_REFERENCE_STEPS && fine_steps==FINE_REFERENCE_STEPS ||
-        error("Expected 8192/16384-step reference checks for T=$T")
+        error("Expected $COARSE_REFERENCE_STEPS/$FINE_REFERENCE_STEPS-step reference checks for T=$T")
     all(isfinite,us) && isfinite(difference) && difference>=0 || error("Nonfinite Riccati reference")
     outputpath=joinpath(OUT,filename)
     open(outputpath,"w") do io
@@ -154,7 +157,7 @@ function plot_horizon_errors(rows)
         println(io,"Practical weak-Markovian approximation across T = 0.1, 1, and 20, comparing positive-node targets 21 and 255: actual factors 22/257 for alpha=0.6 and 21/253 for alpha=0.75.")
         println(io,"Both use the public IMEX Euler solver with 1024 uniform steps. Solid curves show total error; dashed curves show the effect of the finite-factor kernel approximation, using an independent accurately solved factor ODE; dotted curves show IMEX time-discretisation error against that same factor solution.")
         println(io,"All errors are absolute maxima on the same 1025 nodes for each horizon, with complex modulus for Riccati values. These direct differences are not additive scalar error components; cancellation can make total error smaller than either component.")
-        println(io,"The linear reference is the Mittag-Leffler formula. The Riccati reference uses 16384 graded predictor-corrector steps and an 8192-step refinement check. Solver and reference checks are empirical, not certified bounds. Intermediate factor budgets and fourfold IMEX time refinement are supplementary checks, archived separately; the higher-factor curves are not claimed to be fully converged.")
+        println(io,"The linear reference is the Mittag-Leffler formula. The Riccati reference uses $FINE_REFERENCE_STEPS graded predictor-corrector steps and a $COARSE_REFERENCE_STEPS-step refinement check. Solver and reference checks are empirical, not certified bounds. Intermediate factor budgets and fourfold IMEX time refinement are supplementary checks, archived separately; the higher-factor curves are not claimed to be fully converged.")
     end
 end
 

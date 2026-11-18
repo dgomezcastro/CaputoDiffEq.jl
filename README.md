@@ -232,7 +232,9 @@ independent stiff solver. A Float64 spectral calculation is recorded only
 as a diagnostic: large decay-rate ranges can make it inaccurate. The
 practical kernels use the requested horizon and optimised zero mode;
 legacy kernels retain their unit-horizon parameters. Source hashes and
-reference checks are saved with the results. The main diagnostic plot shows
+reference checks are saved with the results. The Riccati references are
+regenerated at the resolution of `paper_figures.jl` (`CAPUTO_REFERENCE_N`,
+default 32768, with a fine grid of twice that). The main diagnostic plot shows
 both practical factor budgets; target 127 provides an intermediate check and
 time-refinement.csv compares target 255 at 1024/4096 IMEX steps on common nodes.
 The paper's earlier baseline

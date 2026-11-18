@@ -9,11 +9,21 @@ using Dates, Statistics, Printf, SHA
 const OUTPUT = abspath(isempty(ARGS) ? joinpath(@__DIR__, "paper-results") : ARGS[1])
 mkpath(OUTPUT)
 const NS = [64, 128, 256, 512, 1024]
+# Finer meshes for PC uniform and PC graded only, so that these two curves
+# cover a wider range of solve times. An empty value disables them.
+const PC_EXTRA_NS = let raw = strip(get(ENV, "CAPUTO_PC_EXTRA_N", "2048,4096"))
+    isempty(raw) ? Int[] : parse.(Int, split(raw, ','))
+end
+issorted(PC_EXTRA_NS) && allunique(PC_EXTRA_NS) && all(>(maximum(NS)), PC_EXTRA_NS) ||
+    error("CAPUTO_PC_EXTRA_N must list increasing mesh sizes larger than $(maximum(NS))")
 const FINAL_TIME = parse(Float64, get(ENV, "CAPUTO_FINAL_TIME", "20"))
 isfinite(FINAL_TIME) && FINAL_TIME > 0 || error("CAPUTO_FINAL_TIME must be finite and positive")
 const EPSILONS = 2.0 .^ (-4:-1:-8)
 const REPEATS = parse(Int, get(ENV, "CAPUTO_TIMING_REPEATS", "3"))
-const REFERENCE_N = parse(Int, get(ENV, "CAPUTO_REFERENCE_N", "8192"))
+# Coarse Riccati reference; the fine reference uses twice as many intervals.
+# The default keeps the refinement check below 5% of the smallest displayed
+# error when the finest test mesh has 4096 intervals.
+const REFERENCE_N = parse(Int, get(ENV, "CAPUTO_REFERENCE_N", "32768"))
 REPEATS >= 1 || error("CAPUTO_TIMING_REPEATS must be positive")
 REFERENCE_N >= 1024 || error("CAPUTO_REFERENCE_N must be at least 1024")
 const RECORDS = NamedTuple[]
@@ -73,6 +83,12 @@ function comparisons(problem, reference, name, initial_indicator)
         benchmark(problem, PredictorCorrector(graded_grid(T,N,(1+alpha)/alpha)),
             reference, name, "PC graded", N)
     end
+    # Same two PC configurations on the finer meshes; same timing protocol.
+    for N in PC_EXTRA_NS
+        benchmark(problem, PredictorCorrector(T/N), reference, name, "PC uniform", N)
+        benchmark(problem, PredictorCorrector(graded_grid(T,N,(1+alpha)/alpha)),
+            reference, name, "PC graded", N)
+    end
     for epsilon in EPSILONS
         benchmark(problem, ExplicitEulerAdaptative(α=alpha, ε=epsilon,
             dtmax=sqrt(epsilon), n_max=200_000,
@@ -117,12 +133,16 @@ function error_plot(name, title, filename)
     styles = [:solid, :dash, :dot, :solid, :dash, :dot, :dashdot, :dot]
     bounds = extrema(r.nodal_error for r in records)
     error_limits = (bounds[1]/1.6,bounds[2]*1.6)
+    step_ticks = vcat(NS, PC_EXTRA_NS)
+    # One tick per decade: the finer PC meshes widen the range of solve times.
+    seconds = [r.seconds for r in records]
+    time_ticks = 10.0 .^ (floor(Int, log10(minimum(seconds))):ceil(Int, log10(maximum(seconds))))
     left = plot(; FIGURE_STYLE..., xscale=:log10, yscale=:log10,
-        ylims=error_limits,xticks=(NS,string.(NS)),
+        ylims=error_limits,xticks=(step_ticks,string.(step_ticks)),
         xlabel="Accepted steps", ylabel="Maximum error at solver nodes",
         title=title, legend=false)
     right = plot(; FIGURE_STYLE..., xscale=:log10, yscale=:log10,
-        ylims=error_limits,xlabel="Median solve time (s)", ylabel="",
+        ylims=error_limits,xticks=time_ticks,xlabel="Median solve time (s)", ylabel="",
         title=title, legend=:bottomleft,
         legend_columns=2)
     for (i,method) in enumerate(methods)
@@ -252,6 +272,7 @@ open(joinpath(OUTPUT,"run-metadata.txt"),"w") do io
     println(io,"Driver SHA256: ",bytes2hex(sha256(read(@__FILE__))))
     println(io,"Timing repeats: ",REPEATS,"; one warm-up; GC before each run; median wall time")
     println(io,"N values: ",NS,"; epsilon values: ",EPSILONS)
+    println(io,"Additional N values for PC uniform and PC graded only: ",PC_EXTRA_NS)
     println(io,"Linear: alpha=0.6,T=$FINAL_TIME,u0=0; 1-E_alpha(-t^alpha) via MittagLeffler.mittleff")
     println(io,"Riccati: alpha=0.75,T=$FINAL_TIME,u0=0,xi=1,rho=-0.64,nu=0.39,kappa=1.15")
     println(io,"Riccati reference: graded PC N=",2REFERENCE_N,",r=",rg)

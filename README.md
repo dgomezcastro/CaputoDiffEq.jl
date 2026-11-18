@@ -13,8 +13,29 @@ They correspond to the AB1 and AB1–AM2 predictor–corrector methods in
 
 ## Basic use
 
-From the repository, install the declared dependencies with
-`julia --project=. -e 'using Pkg; Pkg.instantiate()'`.
+The package requires Julia 1.10 or later. `Project.toml` declares the minimum
+compatible versions of Julia and of every dependency, not the versions used
+for a particular run. On 18 November 2026 the regression suite passed on
+Julia 1.10.13, 1.11.9, 1.12.7, 1.13.3 and 1.13.4 with the newest admissible
+dependencies, and on Julia 1.10.13 with every dependency pinned to its
+declared minimum. Lower bounds older than those in `Project.toml` were not
+tested. `Manifest.toml` is not tracked in this repository: the resolved
+environment behind the manuscript's figures is archived with the paper, in
+its `figures/reproducibility/` directory.
+
+Development currently uses Julia 1.13.4. With Juliaup, select that release
+for this checkout:
+
+```sh
+juliaup add 1.13.4
+juliaup override set 1.13.4
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+```
+
+Run the override command from the repository directory. It selects Julia for
+this checkout without changing the global default. To run checks without a
+directory override, use `julia +1.13.4 --project=. -e 'using Pkg; Pkg.test()'`.
+Figure-generation scripts are separate from the test suite.
 
 ```julia
 using CaputoDiffEq
@@ -180,8 +201,16 @@ setup; setup time is recorded separately. Both adaptive comparisons use
 `dtmax=sqrt(ε)`. The trajectory figure separately shows the uncapped
 predictor–corrector controller. `CAPUTO_TIMING_REPEATS` and
 `CAPUTO_REFERENCE_N` override the number of repetitions and the coarse
-reference resolution (the default is 8192; the fine grid uses twice that).
+reference resolution (the default is 32768; the fine grid uses twice that).
 `CAPUTO_FINAL_TIME` changes the final time for both problems (default: 20).
+Prescribed-grid methods use `N = 64, 128, 256, 512, 1024` intervals. The
+uniform and graded predictor–corrector runs also use the mesh sizes listed in
+`CAPUTO_PC_EXTRA_N` (default: `2048,4096`), so that their error–time curves
+cover a wider range of solve times; an empty value disables them. The
+reference default keeps the refinement difference below 5% of the smallest
+displayed Riccati error for these finer meshes. Setting
+`CAPUTO_REFERENCE_N=8192 CAPUTO_PC_EXTRA_N=` restores the earlier five-mesh
+configuration.
 The output includes data, source/driver hashes, Julia and hardware details,
 the resolved Julia environment, kernel `L¹` errors, and the reference-refinement difference. The old notebooks are exploratory
 records and do not contain all methods or the finance driver used in the
@@ -216,3 +245,5 @@ AI-assisted review and implementation changes were made with OpenAI Codex.
 The paper's Declaration of AI assistance records the current scope of that
 work, including any regenerated numerical figures. Figures are produced
 by executing Julia numerical code, not by generative image tools.
+The minimum-version `[compat]` bounds and the finer predictor–corrector
+meshes in the figure driver were added later with Anthropic's Claude Code.

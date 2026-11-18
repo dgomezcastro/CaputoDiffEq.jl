@@ -1,59 +1,25 @@
 export PredictorCorrector
 
-using SpecialFunctions
-
 """
-Solution of
-```math
-    C^D^\\alpha u = f(u(t),p,t), 
-    u(0) = u_0
-```
-using predictor-corrector Adams method from 
-[K. Diethelm, N. J. Ford, and A. D. Freed, 2002] 
+    PredictorCorrector(dt)
+    PredictorCorrector(grid::AbstractVector)
+
+AB1-AM2 fractional Adams predictor-corrector (Diethelm, Ford and Freed,
+2002), extended by exact product-integration weights to nonuniform grids.
+The AB1 predictor is substituted only into the new endpoint of the AM2
+corrector. Its coefficient is `h^α / gamma(α + 2)` on the last interval.
+
+A scalar `dt` stops exactly at `T`, shortening the last step if needed.
+A prescribed grid must start at zero, be strictly increasing and end at `T`.
+Both predictor and corrector retain the original initial value `u0`.
 """
-struct PredictorCorrector{tType} <: CaputoOrdinaryDiffEqAlgorithm where {tType}
-    dt::tType
-end
-
-function solve(
-    prob::CaputoODEProblem{uType,tType},
-    alg::PredictorCorrector{tType},
-)::CaputoODESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
-    f = prob.f
-    α = prob.α
-    T = prob.T
-    u0 = prob.u0
-    p = prob.p
-    dt = alg.dt
-
-    t = [k * dt for k = 0:ceil(Int64, T / dt)]
-
-    C1 = dt^α / gamma(α + 2.0)
-    C2 = dt^α / gamma(α + 1.0)
-
-    u = Vector{uType}(undef, length(t)) # u[k] = u_{k+1}
-    g = Vector{uType}(undef, length(t)) # g[j] = f(u[j],p,t[j])
-    u[1] = u0
-    g[1] = f(u[1], p, t[1])
-
-    k = 1 # This case is separate to avoid empty generators
-    b = C2 * (k^α - (k - 1)^α)
-    u_P::uType = b * g[1] # Predictor step
-    a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
-    u[k+1] = a * g[1] + C1 * f(u_P, p, t[k+1])
-    g[k+1] = f(u[k+1], p, t[k+1])
-
-    for k = 2:(length(t)-1)
-        summands = (C2 * ((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 1:k)
-        u_P = sum(summands)
-
-        a = C1 * ((k - 1)^(α + 1.0) - (k - 1 - α) * k^α)
-        summands = [
-            ((k + 2 - j)^(α + 1) + (k - j)^(α + 1) - 2 * (k - j + 1)^(α + 1)) * g[j] for
-            j = 2:k
-        ]
-        u[k+1] = a * g[1] + C1 * sum(summands) + C1 * f(u_P, p, t[k+1])
-        g[k+1] = f(u[k+1], p, t[k+1])
+struct PredictorCorrector{Mesh} <: CaputoOrdinaryDiffEqAlgorithm
+    dt::Mesh
+    function PredictorCorrector(dt::Union{Real,AbstractVector})
+        dt isa Real && _validate_step(dt)
+        mesh = dt isa AbstractVector ? copy(dt) : dt
+        new{typeof(mesh)}(mesh)
     end
-    return CaputoODESolution(u, t)
 end
+
+solve(prob::CaputoODEProblem, alg::PredictorCorrector) = _solve_adams(prob, alg.dt, true)

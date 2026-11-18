@@ -1,1 +1,218 @@
 # CaputoDiffEq.jl
+
+Numerical methods for
+
+```math
+{}^C D^\alpha u(t)=f(u(t),p,t),\qquad u(0)=u_0,\quad 0<\alpha\le1.
+```
+
+The Adams implementations use the Volterra formulation with kernel
+`t^(α-1)/gamma(α)`, retaining the entire history and the initial value.
+They correspond to the AB1 and AB1–AM2 predictor–corrector methods in
+*Variable-step Adams-type schemes for fractional ODEs*.
+
+## Basic use
+
+From the repository, install the declared dependencies with
+`julia --project=. -e 'using Pkg; Pkg.instantiate()'`.
+
+```julia
+using CaputoDiffEq
+
+f(u, p, t) = p - u
+prob = CaputoODEProblem(f, 2.0, 0.6, 1.0, 1.0)
+sol = solve(prob, PredictorCorrector(0.03))
+@assert sol.t[end] == prob.T  # the final interval is shortened if needed
+```
+
+`f` is out of place: it returns a scalar or an array with the same shape as
+`u0`. Real, complex, and vector states are supported. Integer initial data
+are promoted to floating point. The parameter argument is passed through
+unchanged. Solvers reject invalid orders, time steps, grids, and nonfinite
+states. At `T=0` they return the initial value without calling `f`.
+
+## Prescribed and graded grids
+
+The same solvers accept strictly increasing vectors starting at zero and
+ending at `T`:
+
+```julia
+N = 256
+r = (1 + prob.α) / prob.α
+mesh = prob.T .* (collect(0:N) ./ N) .^ r
+pc = solve(prob, PredictorCorrector(mesh))
+ab1 = solve(prob, ExplicitEuler(mesh))
+```
+
+The corrector includes every earlier right-hand-side value and uses the
+AB1 predictor only at the new node. The new-node weight is
+`h^α/gamma(α+2)`. Uniform-grid lag weights are cached; nonuniform-grid
+weights use formulas designed to avoid cancellation for short old cells.
+Direct history summation costs `O(N^2)` work and `O(N*d)` stored state for
+an `N`-step, `d`-component problem.
+
+## Adaptive controllers
+
+```julia
+alg = PredictorCorrectorAdaptive(α=prob.α, ε=1e-3,
+                                dtmax=0.05, n_max=100_000)
+sol = solve(prob, alg)
+```
+
+`ExplicitEulerAdaptive` and `PredictorCorrectorAdaptive` implement the
+paper's explicit history-based controllers. The original `Adaptative`
+spellings remain aliases for compatibility. `initial_indicator` can supply
+`norm(f_u(u0,0)*f(u0,0))/gamma(α+1)` directly; otherwise a centred directional
+difference estimates it. If the right-hand side is defined only on a
+restricted state domain, supply this indicator to avoid finite-difference
+evaluations outside that domain.
+
+**`ε` is an indicator scale, not a certified global error tolerance.**
+For example, the uncapped controller can miss `f(u,p,t)=t` because its
+startup indicator vanishes. Zero indicators impose no restriction other
+than `dtmax` and the final time. Refine a finite maximum-step cap in
+convergence studies. Exceeding `n_max` accepted steps or reaching a step
+that cannot advance time raises an error; a partial trajectory is not
+silently returned as a completed solution.
+
+The excluded file `explicit_Euler_adaptative_extrapolation.jl` is an old,
+unvalidated prototype. It is not loaded or part of the supported API.
+
+## Exponential-kernel approximations
+
+`WeakLocal(approximation, CaputoDiffEq.IMEXEuler(dt))` and
+`WeakLocal(approximation, ode_algorithm)` for OrdinaryDiffEq algorithms solve
+the system associated with a finite exponential kernel. Its factors start at zero and the
+reconstructed state is `u0 + sum(w[n]*factor[n])`. There are two distinct
+errors: approximation of the fractional kernel and time integration of
+the factor system. Refining the ODE time step alone cannot eliminate a
+fixed-kernel error plateau.
+
+For `1/2 < α < 1`, the practical Bayer–Breneis preset uses the problem's
+horizon and selects the Gaussian order and interval count:
+
+```julia
+approximation = WeakLocalApproximationBB2023(prob.α, 255; T=prob.T)
+@show approximation.m approximation.n length_of_basis(approximation)
+sol = solve(prob, WeakLocal(approximation, CaputoDiffEq.IMEXEuler(prob.T / 1024)))
+```
+
+Here `255` targets **positive-rate nodes**, not total factors. Rounding the
+recommended `m,n` gives `m*n` positive-rate nodes plus one zero-rate mode;
+the interval formula retains the requested positive-node target. Always
+report `length_of_basis(approximation)`. For example, target 255 gives
+257 factors at `α=0.6`, but 253 factors at `α=0.75`. Target 21 gives
+22 and 21 factors, respectively. The
+two-argument constructor defaults to `rule=:practical, optimize_zero=true`.
+The interval prescription follows Section 4.2 and the zero-mode weight
+minimises the kernel's full `L²(0,T)` error with all other nodes and weights
+fixed, as recommended in Remark 2.14 of
+[Bayer and Breneis (2023)](https://www.wias-berlin.de/people/bayerc/files/breneis_21.pdf).
+This choice also matches the integrated kernel mass up to numerical rounding.
+The practical parameter prescription is empirical; it does not guarantee
+a requested solution accuracy or a global convergence order.
+
+`T` must be finite and positive. Changing the horizon rescales rates by
+`1/T` and weights by `T^(α-1)` relative to the unit-horizon rule; both are
+necessary for the fractional kernel. The three-argument call
+`WeakLocalApproximationBB2023(α,m,n)` retains its previous unit-horizon
+behaviour, with `rule=:legacy` and an unoptimised zero mode. To specify
+`m,n` while using the practical rule, pass `T=T, rule=:practical` explicitly.
+`optimize_zero=false` disables only the zero-mode adjustment. These are
+presets for the strong Gaussian kernel construction in the cited paper.
+
+Large rates can make the factor ODE stiff. For accurate finite-factor
+solutions use a stiff OrdinaryDiffEq algorithm and check tolerance
+refinement; explicit methods such as `Tsit5()` can require extremely small
+steps. ODE tolerances control auxiliary factors, so also check the weighted
+physical solution. IMEX Euler treats decay implicitly but still requires
+time-step refinement.
+
+`WeakLocalApproximationJaber2019` fits the squared kernel error on
+`[1e-5,T]` by default, excluding the singular origin. That truncated fit
+must not be reported as a full `L²(0,T)` error.
+
+## Experimental Volterra Runge–Kutta method
+
+`RKSchemeLubichExample13(dt)` retains the historical API name for an
+`α=1/2` tableau. Its implementation uses the normalised Caputo kernel,
+the actual local step to power `α`, and piecewise-linear history evaluated
+at each stage time. Exact constant and affine forcing checks pass; no
+high-order global convergence claim is made for this combination.
+
+## Checks and manuscript figures
+
+Run the headless suite with
+
+```sh
+julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+It checks exact quadrature moments, nonzero initial states, nonuniform and
+shortened final intervals, time/parameter passing, real/complex/vector
+states, convergence against exact solutions, and adaptive termination
+failures. Independent full-time kernel integrals also reproduce the practical
+`L²` errors in Bayer–Breneis Table 2 at `H=0.1`, `T=1`, and 16/64 positive
+nodes within `2e-6`. These regression checks complement the mathematical analysis;
+they do not prove the adaptive estimator reliable.
+
+To regenerate the three manuscript figures and save their raw data:
+
+```sh
+julia --project=. scripts/paper_figures.jl /path/to/results
+```
+
+The driver uses the public package API. It specifies the linear experiment
+(`α=0.6`, `T=20`, `u0=0`) and the fractional Riccati experiment (`α=0.75`,
+`T=20`, `u0=0`, `ξ=1`, `ρ=-0.64`, `ν=0.39`, `κ=1.15`). The linear reference
+uses the Mittag–Leffler function. The Riccati reference uses two refined
+graded predictor–corrector grids and records their difference; this is an
+empirical reference check, not a certified error bound.
+
+The weak-Markovian benchmark curves use the practical preset with positive-node
+targets 21 and 255. Their actual factor counts are 22 and 257 for the linear
+problem, and 21 and 253 for the Riccati problem. Both use identical IMEX time
+grids; the larger-factor curve is not claimed to be a fully converged solution.
+
+The reported errors are maxima at each solver's own nodes. Timings are
+medians of three warmed runs, excluding compilation and exponential-kernel
+setup; setup time is recorded separately. Both adaptive comparisons use
+`dtmax=sqrt(ε)`. The trajectory figure separately shows the uncapped
+predictor–corrector controller. `CAPUTO_TIMING_REPEATS` and
+`CAPUTO_REFERENCE_N` override the number of repetitions and the coarse
+reference resolution (the default is 8192; the fine grid uses twice that).
+`CAPUTO_FINAL_TIME` changes the final time for both problems (default: 20).
+The output includes data, source/driver hashes, Julia and hardware details,
+the resolved Julia environment, kernel `L¹` errors, and the reference-refinement difference. The old notebooks are exploratory
+records and do not contain all methods or the finance driver used in the
+paper's original graphics.
+
+A separate study compares practical weak-Markovian factor budgets, retaining
+the legacy kernel as a background diagnostic
+at `T=0.1, 1, 20`:
+
+```sh
+julia --project=. scripts/weak_markovian_horizons.jl /path/to/horizon-results
+```
+
+It separates finite-factor solution error, IMEX time-integration error, and
+total error on a common uniform grid, and reports absolute and relative
+kernel `L¹` errors. Both factor references use stiff ODE solvers in weighted
+physical coordinates, with exact Jacobians, tighter-tolerance checks and an
+independent stiff solver. A Float64 spectral calculation is recorded only
+as a diagnostic: large decay-rate ranges can make it inaccurate. The
+practical kernels use the requested horizon and optimised zero mode;
+legacy kernels retain their unit-horizon parameters. Source hashes and
+reference checks are saved with the results. The main diagnostic plot shows
+both practical factor budgets; target 127 provides an intermediate check and
+time-refinement.csv compares target 255 at 1024/4096 IMEX steps on common nodes.
+The paper's earlier baseline
+figures, data and source snapshot are preserved in its
+`figures/reproducibility/baseline-fixed-kernel/` archive.
+Short-horizon full comparisons can also be generated with
+`CAPUTO_FINAL_TIME=0.1` or `CAPUTO_FINAL_TIME=1` and `paper_figures.jl`.
+
+AI-assisted review and implementation changes were made with OpenAI Codex.
+The paper's Declaration of AI assistance records the current scope of that
+work, including any regenerated numerical figures. Figures are produced
+by executing Julia numerical code, not by generative image tools.

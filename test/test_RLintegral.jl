@@ -1,51 +1,55 @@
-using CaputoDiffEq
+# Exact moments test the quadrature independently of the ODE implementation.
+@testset "Riemann–Liouville product integration" begin
+    grid = [0.0, 0.013, 0.18, 0.61, 1.0]
+    for α in (0.2, 0.6, 0.9, 1.0)
+        @testset "order $α" begin
+            mass = 1 / gamma(α + 1)
+            first_moment = 1 / gamma(α + 2)
+            @test RLIntegral_generalized_piecewise_constant(α, 1.0, grid, fill(2.0, length(grid))) ≈ 2mass rtol=2e-13
+            @test RLIntegral_generalized_piecewise_linear(α, 1.0, grid, 2 .+ 3grid) ≈ 2mass + 3first_moment rtol=2e-12
+            @test RLIntegral_piecewise_linear(α, grid, complex.(2 .+ 3grid, 1 .- grid)) ≈
+                  (2mass + 3first_moment) + im * (mass - first_moment) rtol=2e-12
+            vectors = [[2 + 3t, 1 - t] for t in grid]
+            @test RLIntegral_piecewise_linear(α, grid, vectors) ≈
+                  [2mass + 3first_moment, mass - first_moment] rtol=2e-12
 
-## Uncomment for debugging
-# include("../src/integral/RLIntegral.jl")
+            # The first interval is a genuine integral, even with only two samples.
+            T = 0.17
+            @test RLIntegral_generalized_piecewise_linear(α, T, [0.0, T], [2.0, 2 + 3T]) ≈
+                  2T^α / gamma(α + 1) + 3T^(α + 1) / gamma(α + 2) rtol=2e-12
+            @test RLIntegral_generalized_piecewise_linear(α, T, [0.0], [2.0]) == 0.0
+            @test RLIntegral_generalized_piecewise_constant(α, T, [0.0], [2 + im]) == 0im
 
-using SpecialFunctions, Test, Plots, LaTeXStrings
+            # Partial history, evaluated later than its last recorded point.
+            T = 1.5
+            partial_grid = [0.1, 0.12, 0.4, 0.7]
+            lo, hi = first(partial_grid), last(partial_grid)
+            partial_mass = ((T - lo)^α - (T - hi)^α) / gamma(α + 1)
+            partial_first = T * partial_mass -
+                α * ((T - lo)^(α + 1) - (T - hi)^(α + 1)) / gamma(α + 2)
+            @test RLIntegral_generalized_piecewise_linear(α, T, partial_grid, 2 .+ 3partial_grid) ≈
+                  2partial_mass + 3partial_first rtol=3e-12
 
-@testset "RL Integral" begin
+            # dt does not divide T: the last sample represents the shortened cell.
+            uniform = [0.0, 0.3, 0.6, 0.9, 1.0]
+            @test RLIntegral_piecewise_linear_uniform_mesh(α, 1.0, 0.3, 2 .+ 3uniform) ≈
+                  2mass + 3first_moment rtol=2e-12
+            @test RLIntegral_piecewise_linear_of_function(α, 1.0, 0.3, t -> 2 + 3t) ≈
+                  2mass + 3first_moment rtol=2e-12
+            @test RLIntegral_piecewise_linear_uniform_mesh(α, 0.17, 0.3, [2.0, 2 + 3 * 0.17]) ≈
+                  2 * 0.17^α / gamma(α + 1) + 3 * 0.17^(α + 1) / gamma(α + 2) rtol=2e-12
+        end
+    end
+
+    # Smooth quadratic data have a second-order interpolation error.
     α = 0.6
-    T = 1.0
-    p = 2.0
-    u(t) = t^p
+    exact = gamma(3.0) / gamma(α + 3)
+    errors = [abs(RLIntegral_piecewise_linear_of_function(α, 1.0, 1 / n, t -> t^2) - exact)
+              for n in (16, 32)]
+    @test errors[2] < errors[1] / 3.3
 
-    I = T^(p + α) * gamma(p + 1) / gamma(α + p + 1)
-
-    dt = 1e-4
-    t = [0:dt:T;]
-    I1 = RLIntegral_generalized_piecewise_constant(α, T, t, u.(t))
-    I2 = RLIntegral_piecewise_linear_uniform_mesh(α, T, t[2] - t[1], u.(t))
-    I3 = RLIntegral_piecewise_linear_of_function(α, T, dt, u)
-    @test I1 ≈ I atol = 1e-5
-    @test I2 ≈ I atol = 1e-7
-    @test I3 ≈ I atol = 1e-7
+    @test_throws ArgumentError RLIntegral_generalized_piecewise_linear(0.6, 1.0, Float64[], Float64[])
+    @test_throws ArgumentError RLIntegral_generalized_piecewise_linear(0.6, 1.0, [0.0, 0.0], [1.0, 1.0])
+    @test_throws ArgumentError RLIntegral_generalized_piecewise_linear(0.6, 0.5, [0.0, 1.0], [1.0, 1.0])
+    @test_throws ArgumentError RLIntegral_piecewise_linear_of_function(0.6, 1.0, 0.0, identity)
 end
-
-## Represent convergence graph
-# dts = 2.0 .^ [-6.0:-1:-15.0;]
-# errors_constant = zeros(length(dts))
-# errors_linear = zeros(length(dts))
-# for (i, dt) in enumerate(dts)
-#     t = [0:dt:T;]
-#     U = u.(t)
-#     I1 = RLIntegral_generalized_piecewise_constant(α, T, t, U)
-#     # I2 = RLIntegral_piecewise_linear_of_function(α, T, dt, u)
-#     I2 = RLIntegral_piecewise_linear_uniform_mesh(α, T, dt, U)
-#     errors_constant[i] = abs(I1 - I)
-#     errors_linear[i] = abs(I2 - I)
-# end
-
-# plot(dts, errors_constant, label = "Piece-wise constant", marker = :circle)
-# plot!(dts, errors_linear, label = "Piece-wise linear", marker = :circle)
-# plot!(
-#     title = latexstring(
-#         "Approximation of \$I_{\\alpha} f (1.0), \\alpha=$α, f(t) = t^{$p}\$",
-#     ),
-#     xaxis = :log,
-#     yaxis = :log,
-#     xlabel = L"dt",
-#     ylabel = "error",
-#     legend = :bottomright,
-# )

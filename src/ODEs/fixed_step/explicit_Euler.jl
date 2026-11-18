@@ -1,43 +1,24 @@
 export ExplicitEuler
 
-using SpecialFunctions
-
 """
-Solution of
-```math
-    C^D^\\alpha u = f(u(t),p,t), 
-    u(0) = u_0
-```
-using explicit Adams
+    ExplicitEuler(dt)
+    ExplicitEuler(grid::AbstractVector)
+
+The AB1 fractional Adams method: interpolate `f` by its left endpoint value
+on every interval of the full history. A scalar `dt` gives a uniform mesh
+with a shortened last step when necessary; a prescribed grid must start
+at zero, be strictly increasing, and end at the problem's `T`.
+
+The solution includes the initial value `u0` at every step. The method's
+convergence order depends on the initial singularity and the chosen mesh.
 """
-struct ExplicitEuler{tType} <: CaputoOrdinaryDiffEqAlgorithm where {tType}
-    dt::tType
-end
-
-function solve(
-    prob::CaputoODEProblem{uType,tType},
-    alg::ExplicitEuler{tType},
-)::CaputoODESolution{Vector{uType},Vector{tType}} where {uType,tType<:Number}
-    f = prob.f
-    α = prob.α
-    T = prob.T
-    u0 = prob.u0
-    p = prob.p
-    dt = alg.dt
-
-    t = [k * dt for k = 0:ceil(Int64, T / dt)]
-
-    C2 = dt^α / gamma(α + 1.0)
-
-    u = Vector{uType}(undef, length(t))
-    g = Vector{uType}(undef, length(t)) # g[i] = f(u[i],p,t[i])
-    u[1] = u0
-    g[1] = f(u0, p, 0.0)
-
-    for k = 1:(length(t)-1)
-        summands = (((k - j + 1.0)^α - (k - j)^α) * g[j] for j = 1:k)
-        u[k+1] = C2 * sum(summands)
-        g[k+1] = f(u[k+1], p, t[k+1])
+struct ExplicitEuler{Mesh} <: CaputoOrdinaryDiffEqAlgorithm
+    dt::Mesh
+    function ExplicitEuler(dt::Union{Real,AbstractVector})
+        dt isa Real && _validate_step(dt)
+        mesh = dt isa AbstractVector ? copy(dt) : dt
+        new{typeof(mesh)}(mesh)
     end
-    return CaputoODESolution(u, t)
 end
+
+solve(prob::CaputoODEProblem, alg::ExplicitEuler) = _solve_adams(prob, alg.dt, false)

@@ -113,11 +113,6 @@ def build_tables(root):
         (PROBLEMS[r["problem"]], r["factors"], r["steps"], r["time_error"], r["kernel_error"],
          r["total_error"]) for r in matched.values()))
 
-    prices = [r for r in read(asian / "prices.csv")
-              if (int(r["steps"]), int(r["order"]), int(r["cutoff"])) == (4096, 20, 256)
-              and float(r["K"]) in (90, 100, 110)]
-    write(tables / "asian-prices.csv", "T K call put",
-          ((r["T"], r["K"], r["call"], r["put"]) for r in prices))
     write(tables / "asian-pade.csv", "T re im change pc", (
         (r["T"], r["terminal_real"], r["terminal_imag"], r["pade_change"], r["pc_error"])
         for r in read(asian / "reference-checks.csv")))

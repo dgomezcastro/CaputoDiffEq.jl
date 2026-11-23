@@ -6,7 +6,7 @@ end
 module FactorExperiments
 include("factor_time_validation.jl")
 end
-using LinearAlgebra
+using LinearAlgebra, Statistics
 
 # Coefficient of x^(n+3) in I^(3/4) F, with x=t^(1/4).
 function asian_coefficients(T, degree)
@@ -24,6 +24,29 @@ function asian_coefficients(T, degree)
     return d
 end
 
+# Figure 2 protocol, with prescribed grids capped at 1024 intervals.
+function transform_convergence(dir, prob, reference)
+    rows = NamedTuple[]
+    ref_at_nodes = Dict{Float64,ComplexF64}()
+    for config in MeshExperiments.configurations(prob, 0.0)
+        config.setting > 1024 && continue
+        sol = solve(prob, config.algorithm)
+        @assert last(sol.t) == prob.T
+        times = Float64[]
+        for _ in 1:3
+            GC.gc()
+            push!(times, @elapsed solve(prob, config.algorithm))
+        end
+        errors = [abs(u - get!(() -> reference(t), ref_at_nodes, t)) for (t,u) in zip(sol.t, sol.u)]
+        method = replace(config.label, "Factors " => "Weak-Markovian ")
+        push!(rows, (; problem="asian", T=prob.T, zeta_real=0, zeta_imag=1, w=0, method,
+                     setting=config.setting, steps=length(sol.t)-1, nodal_error=maximum(errors),
+                     terminal_error=last(errors), median_seconds=median(times)))
+    end
+    horizon = prob.T == 0.1 ? "0.1" : string(Int(prob.T))
+    write_asian_csv(dir, "transform-T" * horizon * ".csv", rows)
+end
+
 function ode_experiments(dir)
     mkpath(dir)
     BLAS.set_num_threads(1)
@@ -35,6 +58,7 @@ function ode_experiments(dir)
         high = MeshExperiments.diagonal_pade(d,96)
         value(approx,t) = MeshExperiments.evaluate(approx,sqrt(sqrt(BigFloat(t))))
         reference(t) = ComplexF64(value(high,t))
+        transform_convergence(dir, prob, reference)
         uniform = solve(prob,PredictorCorrector(T/16384))
         grid = uniform.t[1:16:end]
         sampled = reference.(grid)

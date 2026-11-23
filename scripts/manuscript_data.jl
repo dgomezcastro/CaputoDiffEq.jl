@@ -30,7 +30,7 @@ mktempdir() do scratch
 end
 
 asian = joinpath(results,"geometric-asian")
-run_experiment("geometric_asian.jl",asian)
+run_experiment("geometric_asian_price_convergence.jl",asian)
 run_experiment("geometric_asian_ode.jl",asian)
 
 # The comparison tables also use the previously published relaxation and

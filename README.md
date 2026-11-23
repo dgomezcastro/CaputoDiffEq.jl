@@ -217,7 +217,14 @@ the effect of refining the sampling grid and independent three-horizon
 work–precision curves. At half order the 21- and 253-factor runs use the
 Abi Jaber geometric kernels.
 
-For the adaptive curves of the three short-horizon ODE comparisons, run
+Figure 2 uses a median solve-time budget of 0.1 seconds for all eight methods.
+Run `julia --project=. scripts/forced_work_precision.jl /path/to/Overleaf/figures/reproducibility`.
+The three benchmark CSVs in `forced-work/` contain the measured runs shown
+in both panels. The accompanying timing trials record the three individual
+solve times for each setting tested, including the points used to locate the
+time limit. Kernel fitting and reference quadrature are outside the timings.
+
+For the short-horizon Riccati curves in Figures 3 and 5 and the cap-sensitivity checks, run
 `julia --project=. scripts/short_horizon_adaptive.jl /path/to/Overleaf/figures/reproducibility`.
 At each horizon each controller halves the indicator scale until it first
 accepts at least 512 intervals. The step cap is

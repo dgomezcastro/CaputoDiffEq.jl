@@ -40,6 +40,7 @@ run_experiment("european_price_convergence.jl",joinpath(results,"european"))
 run_experiment("graded_validation.jl",joinpath(results,"graded-validation"))
 run_experiment("common_grid.jl",joinpath(results,"common-grid.csv"))
 run_experiment("forced_relaxation.jl",results)
+run_experiment("forced_work_precision.jl",results)
 run_experiment("factor_time_validation.jl",joinpath(results,"factor-time-validation.csv");
                settings=("CAPUTO_RESULTS_DIR"=>results,))
 

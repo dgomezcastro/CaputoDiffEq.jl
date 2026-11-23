@@ -178,7 +178,7 @@ nodes within `2e-6`. These regression checks complement the mathematical analysi
 they do not prove the adaptive estimator reliable.
 
 The manuscript experiment drivers live in `scripts/`. To regenerate the CSV
-inputs for all six LaTeX figures and all eight numerical tables, pass the
+inputs for all eight LaTeX figures and all eight numerical tables, pass the
 Overleaf reproducibility directory from the package checkout.
 
 ```sh
@@ -202,12 +202,17 @@ against a diagonal Padé reference at three horizons. The second measures
 error, total accepted intervals and full pricing time for a one-year call
 on the continuously monitored geometric average with spot and strike 100.
 It writes the reference refinements separately from the plotted valuations.
+Run `scripts/european_price_convergence.jl` with the sibling `european/` output
+directory for the corresponding European call, including a constant-variance
+Black–Scholes check. Both calls use the same model, strike and maturity.
 The earlier multi-strike price sweep remains available in `geometric_asian.jl`.
 
 `forced_relaxation.jl` takes the Overleaf reproducibility directory and compares
 adaptive, uniform and power-graded PC for a half-order equation with exponential
 forcing. It matches interval counts and finds the maximum trajectory error
-against the exact solution on every affine cell.
+against the exact solution on every affine cell. It also writes the independent
+three-horizon work–precision curves in `forced-relaxation/`. At half order
+these use the Abi Jaber geometric kernels for the 21- and 253-factor runs.
 
 For the standalone grading, common-grid,
 factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf

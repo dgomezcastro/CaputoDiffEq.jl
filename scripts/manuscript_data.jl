@@ -32,6 +32,7 @@ end
 asian = joinpath(results,"geometric-asian")
 run_experiment("geometric_asian_price_convergence.jl",asian)
 run_experiment("geometric_asian_ode.jl",asian)
+run_experiment("european_price_convergence.jl",joinpath(results,"european"))
 
 # The comparison tables also use the previously published relaxation and
 # European validation protocols. The factor study reads the fine T=20 reference.

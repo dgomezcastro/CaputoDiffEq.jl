@@ -22,9 +22,11 @@ function asian_moment(T, zeta, steps, model)
     return asian_moment(prob, sol, zeta)
 end
 
-function asian_moment(prob, sol, zeta)
+asian_moment(prob, sol, zeta) = rough_heston_moment(prob, sol, zeta, prob.T/2)
+
+function rough_heston_moment(prob, sol, exponent, drift_time)
     model = prob.p
-    integrand(i) = model.v0*asian_rhs(sol.u[i], prob.p, sol.t[i]) +
+    integrand(i) = model.v0*prob.f(sol.u[i], prob.p, sol.t[i]) +
                    model.kappa*model.theta*sol.u[i]
     total = zero(ComplexF64)
     previous = integrand(1)
@@ -33,7 +35,7 @@ function asian_moment(prob, sol, zeta)
         total += (current+previous)*(sol.t[i]-sol.t[i-1])/2
         previous = current
     end
-    return exp(zeta*model.rate*prob.T/2 + total)
+    return exp(exponent*model.rate*drift_time + total)
 end
 
 # The same transform samples price all strikes. The half-moment contour

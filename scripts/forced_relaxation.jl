@@ -1,12 +1,16 @@
 # julia --project=. scripts/forced_relaxation.jl /path/to/Overleaf/figures/reproducibility
 using CaputoDiffEq, QuadGK, SpecialFunctions, Statistics
 
+module BenchmarkMeshes
+include("common_grid.jl")
+end
+
 const T = 20.0
 const ALPHA = 0.5
 const INITIAL_LOAD = exp(-T)
 
-forcing(u, p, t) = exp(t - T) - u
-exact(t) = exp(t - T) * erf(sqrt(t)) / 2 + INITIAL_LOAD * (sqrt(t / pi) - t * erfcx(sqrt(t)))
+forcing(u, horizon, t) = exp(t - horizon) - u
+exact(t, horizon=T) = exp(t - horizon) * erf(sqrt(t)) / 2 + exp(-horizon) * (sqrt(t / pi) - t * erfcx(sqrt(t)))
 
 # k is the inverse Laplace transform of 1/(sqrt(s)+1). The exponential load
 # gives u' = u + exp(-T)*k and k' = k - 1/(2*sqrt(pi)*t^(3/2)).
@@ -81,7 +85,7 @@ function experiment(dir)
         integral, _ = quadgk(x -> 2 * (exp(-x^2) / sqrt(pi) - x * erfc(x)), 0.0, sqrt(t); rtol=2e-14)
         @assert isapprox(exp(t - T) * integral, exact(t); rtol=2e-13)
     end
-    prob = CaputoODEProblem(forcing, 0.0, ALPHA, T)
+    prob = CaputoODEProblem(forcing, 0.0, ALPHA, T, T)
     inflection = bisect(acceleration, 0.0, T)
     mkpath(dir)
     open(joinpath(dir, "forced-relaxation.csv"), "w") do io
@@ -117,6 +121,37 @@ function experiment(dir)
     end
 end
 
+# The half-order kernel is outside the domain of the BB2023 fit in Figure 2.
+# Use the implemented Abi Jaber geometric factors with the same actual budgets.
+function forced_convergence(dir)
+    mkpath(dir)
+    for horizon in (0.1, 1.0, 20.0)
+        prob = CaputoODEProblem(forcing, 0.0, ALPHA, horizon, horizon)
+        kernels = [WeakLocalApproximationJaber2019(ALPHA, m, horizon) for m in (21,253)]
+        configs = BenchmarkMeshes.configurations(prob, exp(-horizon)/gamma(1+ALPHA); factor_kernels=kernels)
+        suffix = horizon == 0.1 ? "0.1" : string(Int(horizon))
+        open(joinpath(dir, "benchmark-T" * suffix * ".csv"), "w") do io
+            println(io, "problem,T,alpha,method,setting,steps,nodal_error,terminal_error,median_seconds,kernel_ratio")
+            for config in configs
+                sol = solve(prob, config.algorithm)
+                @assert last(sol.t) == horizon
+                times = Float64[]
+                for _ in 1:3
+                    GC.gc()
+                    push!(times, @elapsed solve(prob, config.algorithm))
+                end
+                errors = abs.(sol.u .- exact.(sol.t, horizon))
+                method = replace(config.label, "Factors " => "Weak-Markovian ")
+                ratio = config.algorithm isa WeakLocal ? config.algorithm.weak_local_approximation.r_N : ""
+                println(io, join(("forced", horizon, ALPHA, method, config.setting, length(sol.t)-1,
+                                  maximum(errors), last(errors), median(times), ratio), ','))
+            end
+        end
+    end
+end
+
 if abspath(PROGRAM_FILE) == @__FILE__
-    experiment(isempty(ARGS) ? get(ENV, "CAPUTO_RESULTS_DIR", joinpath(pwd(), "paper-results")) : only(ARGS))
+    dir = isempty(ARGS) ? get(ENV, "CAPUTO_RESULTS_DIR", joinpath(pwd(), "paper-results")) : only(ARGS)
+    experiment(dir)
+    forced_convergence(joinpath(dir, "forced-relaxation"))
 end

@@ -22,7 +22,9 @@ function reconstruct(sol, grid)
     return out
 end
 
-function configurations(prob, indicator)
+function configurations(prob, indicator; factor_kernels=(
+        WeakLocalApproximationBB2023(prob.α, target; T=prob.T, rule=:practical)
+        for target in (21,255)))
     alpha,T = prob.α,prob.T
     rows = NamedTuple[]
     for (method, constructor, power) in (("AB1",ExplicitEuler,1/alpha),
@@ -38,8 +40,7 @@ function configurations(prob, indicator)
             push!(rows,(;label=method*" adaptive", setting=eps, algorithm=alg))
         end
     end
-    for target in (21,255)
-        kernel = WeakLocalApproximationBB2023(alpha,target; T,rule=:practical)
+    for kernel in factor_kernels
         for n in (64,128,256,512,1024)
             alg = WeakLocal(kernel,CaputoDiffEq.IMEXEuler(T/n))
             push!(rows,(;label="Factors "*string(length_of_basis(kernel)), setting=n, algorithm=alg))

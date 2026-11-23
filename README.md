@@ -208,11 +208,14 @@ Black–Scholes check. Both calls use the same model, strike and maturity.
 The earlier multi-strike price sweep remains available in `geometric_asian.jl`.
 
 `forced_relaxation.jl` takes the Overleaf reproducibility directory and compares
-adaptive, uniform and power-graded PC for a half-order equation with exponential
-forcing. It matches interval counts and finds the maximum trajectory error
-against the exact solution on every affine cell. It also writes the independent
-three-horizon work–precision curves in `forced-relaxation/`. At half order
-these use the Abi Jaber geometric kernels for the 21- and 253-factor runs.
+adaptive, uniform and power-graded PC on a half-order relaxation equation
+driven by `sin(4 atan(40(t-10)))`. It compares the affine trajectories at
+equal interval counts against a separately integrated resolvent convolution.
+The common sampling grid resolves the rapid oscillations and the initial
+square-root term. The CSV files record a step-response check of the reference,
+the effect of refining the sampling grid and independent three-horizon
+work–precision curves. At half order the 21- and 253-factor runs use the
+Abi Jaber geometric kernels.
 
 For the standalone grading, common-grid,
 factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf

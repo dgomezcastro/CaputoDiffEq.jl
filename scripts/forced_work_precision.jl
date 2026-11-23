@@ -11,6 +11,7 @@ end
 const TIME_BUDGET = 0.1
 const METHODS = ("AB1 uniform","AB1 graded","PC uniform","PC graded",
                  "AB1 adaptive","PC adaptive","Weak-Markovian 21","Weak-Markovian 253")
+const COARSE_PC_INTERVALS = (8, 12, 16, 24, 32, 48)
 
 function measure(prob, method, level, kernels)
     adaptive = endswith(method,"adaptive")
@@ -55,6 +56,13 @@ function sample_curve(prob,method,kernels)
     increment = adaptive && prob.T > 1 ? 0.5 : 1.0
     trials = NamedTuple[]
     selected = Int[]
+    if method == "PC graded" && prob.T == 20
+        for n in COARSE_PC_INTERVALS
+            trial = measure(prob,method,log2(n),kernels)
+            push!(trials,trial)
+            trial.seconds <= upper && push!(selected,length(trials))
+        end
+    end
     while true
         trial = measure(prob,method,level,kernels)
         push!(trials,trial)

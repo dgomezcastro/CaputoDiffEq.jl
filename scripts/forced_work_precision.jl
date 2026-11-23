@@ -11,7 +11,9 @@ end
 const TIME_BUDGET = 0.1
 const METHODS = ("AB1 uniform","AB1 graded","PC uniform","PC graded",
                  "AB1 adaptive","PC adaptive","Weak-Markovian 21","Weak-Markovian 253")
-const COARSE_PC_INTERVALS = (8, 12, 16, 24, 32, 48)
+# Resolve the coarse end of the T=20 graded PC curve before resuming powers of two.
+const GRADED_PC_T20_INTERVALS = (4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48,
+                                56, 64, 80, 96, 112, 128, 160, 192, 224)
 
 function measure(prob, method, level, kernels)
     adaptive = endswith(method,"adaptive")
@@ -52,18 +54,16 @@ function sample_curve(prob,method,kernels)
     lower, upper = endswith(method,"graded") ? (0.92,0.96).*TIME_BUDGET : (0.96,1.0).*TIME_BUDGET
     target = (lower + upper)/2
     adaptive = endswith(method,"adaptive")
-    level = adaptive && prob.T <= 1 ? 12.0 : 6.0
+    initial_level = adaptive && prob.T <= 1 ? 12.0 : 6.0
     increment = adaptive && prob.T > 1 ? 0.5 : 1.0
+    levels = if method == "PC graded" && prob.T == 20
+        Iterators.flatten((log2.(GRADED_PC_T20_INTERVALS), Iterators.countfrom(8.0)))
+    else
+        Iterators.countfrom(initial_level,increment)
+    end
     trials = NamedTuple[]
     selected = Int[]
-    if method == "PC graded" && prob.T == 20
-        for n in COARSE_PC_INTERVALS
-            trial = measure(prob,method,log2(n),kernels)
-            push!(trials,trial)
-            trial.seconds <= upper && push!(selected,length(trials))
-        end
-    end
-    while true
+    for level in levels
         trial = measure(prob,method,level,kernels)
         push!(trials,trial)
         if trial.seconds <= upper
@@ -72,7 +72,6 @@ function sample_curve(prob,method,kernels)
         else
             break
         end
-        level += increment
     end
     isempty(selected) && error("First timing already exceeds budget: T=$(prob.T), $method")
     left, right = trials[last(selected)],last(trials)

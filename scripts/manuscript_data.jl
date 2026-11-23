@@ -25,6 +25,7 @@ mktempdir() do scratch
             end
         end
     end
+    run_experiment("linear_work_precision.jl",results)
     short_references = ("CAPUTO_SHORT_REFERENCES"=>scratch,)
     run_experiment("short_horizon_adaptive.jl",results; settings=short_references)
     run_experiment("geometric_asian_ode.jl",asian)

@@ -1,12 +1,11 @@
-# Regenerate the manuscript figures from the public CaputoDiffEq API.
+# Generate raw observations for the manuscript PGFPlots figures.
 # Run: julia --project=. scripts/paper_figures.jl /path/to/output-directory
 # The adaptive rules are heuristic, as described in the manuscript.
-ENV["GKSwstype"] = "100"
 using CaputoDiffEq
-using SpecialFunctions, MittagLeffler, Plots, QuadGK
+using SpecialFunctions, MittagLeffler, QuadGK
 using Dates, Statistics, Printf, SHA
 
-const OUTPUT = abspath(isempty(ARGS) ? joinpath(@__DIR__, "paper-results") : ARGS[1])
+const OUTPUT = abspath(isempty(ARGS) ? get(ENV, "CAPUTO_RESULTS_DIR", joinpath(pwd(), "paper-results")) : ARGS[1])
 mkpath(OUTPUT)
 const NS = [64, 128, 256, 512, 1024]
 # Finer meshes for PC uniform and PC graded only, so that these two curves
@@ -28,10 +27,6 @@ REPEATS >= 1 || error("CAPUTO_TIMING_REPEATS must be positive")
 REFERENCE_N >= 1024 || error("CAPUTO_REFERENCE_N must be at least 1024")
 const RECORDS = NamedTuple[]
 const KERNEL_RECORDS = NamedTuple[]
-const FIGURE_STYLE = (size=(1200, 650), dpi=160, linewidth=2, markersize=4,
-    gridalpha=0.22, fontfamily="sans-serif", legendfontsize=8,
-    guidefontsize=11, tickfontsize=9, titlefontsize=11)
-
 # A continuous, piecewise linear reconstruction with the known t^alpha startup
 # term removed/restored. This prevents a reference-grid first-cell artifact.
 function reference_function(sol, alpha, leading)
@@ -123,39 +118,6 @@ function comparisons(problem, reference, name, initial_indicator)
     end
 end
 
-function error_plot(name, title, filename)
-    records = filter(r -> r.problem == name, RECORDS)
-    methods = unique(r.method for r in records)
-    colours = [:purple, :violetred, :royalblue, :darkorange, :forestgreen,
-               :firebrick, :dimgray, :black]
-    markers = [:circle, :diamond, :utriangle, :square, :dtriangle, :star5,
-               :hexagon, :cross]
-    styles = [:solid, :dash, :dot, :solid, :dash, :dot, :dashdot, :dot]
-    bounds = extrema(r.nodal_error for r in records)
-    error_limits = (bounds[1]/1.6,bounds[2]*1.6)
-    step_ticks = vcat(NS, PC_EXTRA_NS)
-    # One tick per decade: the finer PC meshes widen the range of solve times.
-    seconds = [r.seconds for r in records]
-    time_ticks = 10.0 .^ (floor(Int, log10(minimum(seconds))):ceil(Int, log10(maximum(seconds))))
-    left = plot(; FIGURE_STYLE..., xscale=:log10, yscale=:log10,
-        ylims=error_limits,xticks=(step_ticks,string.(step_ticks)),
-        xlabel="Accepted steps", ylabel="Maximum error at solver nodes",
-        title=title, legend=false)
-    right = plot(; FIGURE_STYLE..., xscale=:log10, yscale=:log10,
-        ylims=error_limits,xticks=time_ticks,xlabel="Median solve time (s)", ylabel="",
-        title=title, legend=:bottomleft,
-        legend_columns=2)
-    for (i,method) in enumerate(methods)
-        rows = filter(r -> r.method == method, records)
-        style = (label=method, color=colours[i], markercolor=colours[i],
-            markerstrokewidth=0, marker=markers[i], linestyle=styles[i])
-        plot!(left, [r.steps for r in rows], [r.nodal_error for r in rows]; style...)
-        plot!(right, [r.seconds for r in rows], [r.nodal_error for r in rows]; style...)
-    end
-    fig=plot(left,right;layout=(1,2),size=(1200,650),bottom_margin=8Plots.mm,left_margin=6Plots.mm)
-    savefig(fig,joinpath(OUTPUT,filename))
-end
-
 function write_tables()
     open(joinpath(OUTPUT,"benchmark-data.csv"),"w") do io
         println(io,"problem,method,setting,steps,hmax,nodal_error,terminal_error,median_seconds,allocated_bytes,kernel_setup_seconds")
@@ -168,10 +130,10 @@ end
 
 function source_digest()
     source=sort(filter(p->endswith(p,".jl"),
-        [joinpath(root,f) for (root,_,files) in walkdir(joinpath(@__DIR__,"..","src")) for f in files]))
+        [joinpath(root,f) for (root,_,files) in walkdir(dirname(pathof(CaputoDiffEq))) for f in files]))
     io=IOBuffer()
     for path in source
-        write(io,relpath(path,joinpath(@__DIR__,"..")),UInt8(0),read(path),UInt8(0))
+        write(io,relpath(path,dirname(dirname(pathof(CaputoDiffEq)))),UInt8(0),read(path),UInt8(0))
     end
     bytes2hex(sha256(take!(io)))
 end
@@ -182,7 +144,6 @@ linear_reference(t)=t==0 ? 0.0 : 1-mittleff(linear.α,-t^linear.α)
 linear_indicator=1/gamma(linear.α+1)
 comparisons(linear,linear_reference,"linear",linear_indicator)
 write_tables()
-error_plot("linear","T = $FINAL_TIME","error_linear.pdf")
 
 # Finance experiment: the final alpha assignment in the manuscript is used.
 const RHO=-0.64
@@ -207,33 +168,22 @@ smallest_riccati_error = minimum(r.nodal_error for r in RECORDS if r.problem == 
 reference_error_ratio = reference_difference / smallest_riccati_error
 println("Reference refinement / smallest displayed Riccati error = $reference_error_ratio")
 reference_error_ratio < 0.05 || error("Refine the Riccati reference: its comparison difference exceeds 5% of a displayed error")
-error_plot("riccati","T = $FINAL_TIME","error_finance.pdf")
 
 # Reproduce trajectories from the corrected, uncapped heuristic controller.
 trajectory_tolerances=2.0 .^ (-4:-2:-10)
-traj=plot(;FIGURE_STYLE...,xlabel="t",ylabel="Component value",
-    title="Riccati PC: uncapped heuristic controller",legend=:outerbottom,legend_columns=2)
-colours=[:royalblue,:darkorange,:forestgreen,:firebrick]
 trajectory_rows=NamedTuple[]
 trajectory_summary=NamedTuple[]
-for (i,epsilon) in enumerate(trajectory_tolerances)
+for epsilon in trajectory_tolerances
     alg=PredictorCorrectorAdaptative(α=finance.α, ε=epsilon,dtmax=Inf,
         n_max=200_000,initial_indicator=finance_indicator)
     sol=solve(finance,alg)
     errors=abs.(sol.u .- finance_reference.(sol.t))
     push!(trajectory_summary,(epsilon=epsilon,steps=length(sol.t)-1,
         hmax=maximum(diff(sol.t)),nodal_error=maximum(errors),terminal_error=last(errors)))
-    plot!(traj,sol.t,real.(sol.u);label="Re, epsilon=$epsilon",color=colours[i],linestyle=:solid)
-    plot!(traj,sol.t,imag.(sol.u);label="Im, epsilon=$epsilon",color=colours[i],linestyle=:dash)
     for (t,u) in zip(sol.t,sol.u)
         push!(trajectory_rows,(epsilon=epsilon,t=t,re=real(u),im=imag(u)))
     end
 end
-sample=range(0.0,finance.T,length=1501)
-reference_values=finance_reference.(sample)
-plot!(traj,sample,real.(reference_values);label="Re reference",color=:black,linewidth=2.5)
-plot!(traj,sample,imag.(reference_values);label="Im reference",color=:black,linestyle=:dash,linewidth=2.5)
-savefig(traj,joinpath(OUTPUT,"AB1AM2_approximation_finance.pdf"))
 open(joinpath(OUTPUT,"finance-trajectories.csv"),"w") do io
     println(io,"epsilon,t,real,imag")
     for r in trajectory_rows
@@ -252,6 +202,13 @@ open(joinpath(OUTPUT,"reference-finance.csv"),"w") do io
         println(io,join((t,real(u),imag(u)),','))
     end
 end
+# A display subset of the graded reference, including both endpoints.
+open(joinpath(OUTPUT,"trajectory-reference.csv"),"w") do io
+    println(io,"t,real,imag")
+    for i in unique(round.(Int, range(1,length(fine.t),length=513)))
+        println(io,join((fine.t[i], real(fine.u[i]), imag(fine.u[i])),','))
+    end
+end
 open(joinpath(OUTPUT,"kernel-errors.csv"),"w") do io
     println(io,"problem,target_positive,m,n,factors,T,rule,optimized_zero,kernel_l1_error,relative_l1_error,quadrature_error_estimate")
     for r in KERNEL_RECORDS
@@ -259,7 +216,7 @@ open(joinpath(OUTPUT,"kernel-errors.csv"),"w") do io
     end
 end
 for file in ("Project.toml","Manifest.toml")
-    path = joinpath(@__DIR__,"..",file)
+    path = joinpath(dirname(Base.active_project()),file)
     isfile(path) && cp(path,joinpath(OUTPUT,file);force=true)
 end
 open(joinpath(OUTPUT,"run-metadata.txt"),"w") do io
@@ -286,6 +243,6 @@ open(joinpath(OUTPUT,"run-metadata.txt"),"w") do io
     println(io,"Weak-Markovian methods: BB2023 practical rule (Section 4.2), T matched to problem; target positive-node counts 21 and 255; optimized zero mode (Remark 2.14). Actual factors: linear 22/257, Riccati 21/253; m,n saved in kernel-errors.csv.")
     println(io,"Both factor budgets use identical IMEX time grids. These are factor-refinement comparisons, not a claim that the larger kernel or its time discretisation is fully converged.")
     println(io,"Warmed kernel setup excluded from solve timing; setup times, L1 kernel errors and quadrature estimates saved separately. IMEX Euler time integrator unchanged.")
-    println(io,"Arithmetic: Float64 / ComplexF64. All curves generated by numerical Julia code; no generative image model.")
+    println(io,"Arithmetic: Float64 / ComplexF64. Raw observations for the LaTeX plots.")
 end
-println("Wrote figures, raw data and provenance to $OUTPUT")
+println("Wrote raw data and provenance to $OUTPUT")

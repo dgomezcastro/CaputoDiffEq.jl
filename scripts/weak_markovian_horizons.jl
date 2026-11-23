@@ -6,10 +6,8 @@
 using CaputoDiffEq, OrdinaryDiffEq, SpecialFunctions, MittagLeffler
 using LinearAlgebra, QuadGK, SHA, Dates, Printf
 import SciMLBase
-ENV["GKSwstype"]="100"
-using Plots
 
-const OUT=abspath(isempty(ARGS) ? joinpath(@__DIR__,"paper-horizons") : ARGS[1])
+const OUT=abspath(isempty(ARGS) ? joinpath(get(ENV, "CAPUTO_RESULTS_DIR", joinpath(pwd(), "paper-results")),"weak-markovian-horizons") : ARGS[1])
 mkpath(OUT)
 const TIME_STEPS=1024
 # Same reference resolution as scripts/paper_figures.jl.
@@ -121,46 +119,6 @@ function write_csv(path,rows)
     end
 end
 
-function plot_horizon_errors(rows)
-    selected=filter(row->row.rule=="practical" && row.target_positive in (21,255),rows)
-    metrics=((:imex_total_error,"total",:solid,:circle),
-             (:finite_factor_error,"kernel effect",:dash,:square),
-             (:imex_time_error,"time error",:dot,:diamond))
-    errors=[getproperty(row,key) for row in selected for (key,_,_,_) in metrics]
-    all(>(0),errors) || error("Logarithmic error plots require positive errors")
-    bounds=(0.7minimum(errors),1.5maximum(errors))
-    panels=Any[]
-    for (problem,title) in (("linear","Linear relaxation (α = 0.6)"),
-                           ("riccati","Riccati (α = 0.75)"))
-        panel=plot(;title,xscale=:log10,yscale=:log10,
-            xticks=([0.1,1.0,20.0],["0.1","1","20"]),xlims=(0.08,25.0),ylims=bounds,
-            xlabel="Final time T",ylabel="Maximum absolute error",
-            legend=:outerbottom,legend_columns=2,legendfontsize=12,
-            guidefontsize=15,tickfontsize=13,titlefontsize=16,
-            fontfamily="sans-serif",gridalpha=0.22)
-        for (target,colour) in ((21,:royalblue),(255,:darkorange))
-            subset=sort(filter(row->row.problem==problem && row.target_positive==target,selected);by=row->row.T)
-            counts=unique(row.factors for row in subset)
-            length(subset)==3 && length(counts)==1 || error("Unexpected main-figure configurations")
-            for (key,metric,linestyle,marker) in metrics
-                plot!(panel,[row.T for row in subset],[getproperty(row,key) for row in subset];
-                    label="M=$(only(counts)): $metric",color=colour,markercolor=colour,linestyle,marker,
-                    linewidth=2,markersize=4,markerstrokewidth=0)
-            end
-        end
-        push!(panels,panel)
-    end
-    figure=plot(panels...;layout=(1,2),size=(1100,630),dpi=160,
-        left_margin=5Plots.mm,bottom_margin=7Plots.mm)
-    savefig(figure,joinpath(OUT,"weak_markovian_horizons.pdf"))
-    open(joinpath(OUT,"figure-caption.txt"),"w") do io
-        println(io,"Practical weak-Markovian approximation across T = 0.1, 1, and 20, comparing positive-node targets 21 and 255: actual factors 22/257 for alpha=0.6 and 21/253 for alpha=0.75.")
-        println(io,"Both use the public IMEX Euler solver with 1024 uniform steps. Solid curves show total error; dashed curves show the effect of the finite-factor kernel approximation, using an independent accurately solved factor ODE; dotted curves show IMEX time-discretisation error against that same factor solution.")
-        println(io,"All errors are absolute maxima on the same 1025 nodes for each horizon, with complex modulus for Riccati values. These direct differences are not additive scalar error components; cancellation can make total error smaller than either component.")
-        println(io,"The linear reference is the Mittag-Leffler formula. The Riccati reference uses $FINE_REFERENCE_STEPS graded predictor-corrector steps and a $COARSE_REFERENCE_STEPS-step refinement check. Solver and reference checks are empirical, not certified bounds. Intermediate factor budgets and fourfold IMEX time refinement are supplementary checks, archived separately; the higher-factor curves are not claimed to be fully converged.")
-    end
-end
-
 for T in (0.1,1.0,20.0)
     uniform=collect(range(0.0,T,length=TIME_STEPS+1))
     dense=sort!(unique!(vcat(uniform,T.*(collect(0:2048)./2048).^3)))
@@ -258,7 +216,6 @@ for T in (0.1,1.0,20.0)
     end
 end
 source_digest()==SOURCE_HASH || error("Package source changed during diagnostic")
-plot_horizon_errors(ROWS)
 open(joinpath(OUT,"run-metadata.txt"),"w") do io
     println(io,"Generated UTC: ",now(UTC))
     println(io,"Julia: ",VERSION)
@@ -294,9 +251,9 @@ open(joinpath(OUT,"run-metadata.txt"),"w") do io
     println(io,"Main plot compares practical targets21/255: actual22/257 factors for linear and21/253 for Riccati. Legacy and additional counts remain in raw CSV data.")
     println(io,"time-refinement.csv compares target255 with1024/4096 IMEX steps on the same1025 uniform nodes; each finer solve's own-node total error is also saved. These checks do not certify a global tolerance or a fully converged factor approximation.")
     println(io,"Diagnostic durations include compilation and are not benchmark timings.")
-    println(io,"Figure weak_markovian_horizons.pdf is rendered with Plots from numerical Julia computations; no generative images are used.")
+    println(io,"Raw factor comparisons for the LaTeX plots.")
     for filename in ("Project.toml","Manifest.toml")
-        path=joinpath(dirname(dirname(pathof(CaputoDiffEq))),filename)
+        path=joinpath(dirname(Base.active_project()),filename)
         if isfile(path)
             println(io,filename," SHA256: ",bytes2hex(sha256(read(path))))
             cp(path,joinpath(OUT,filename);force=true)

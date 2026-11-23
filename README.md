@@ -177,7 +177,27 @@ failures. Independent full-time kernel integrals also reproduce the practical
 nodes within `2e-6`. These regression checks complement the mathematical analysis;
 they do not prove the adaptive estimator reliable.
 
-To regenerate the three manuscript figures and save their raw data:
+The manuscript experiment drivers live in `scripts/`. To regenerate the CSV
+inputs for all five LaTeX figures and all eight numerical tables, pass the
+Overleaf reproducibility directory from the package checkout.
+
+```sh
+julia --project=. scripts/manuscript_data.jl /path/to/Overleaf/figures/reproducibility
+```
+
+The manuscript builds the figures with PGFPlots and reads the table CSVs
+with PGFPlotstable and booktabs. To rebuild only the eight table CSVs from
+existing raw measurements, run
+`python3 scripts/manuscript_tables.py /path/to/Overleaf/figures/reproducibility`.
+The exporter uses the Python standard library. For the Asian application,
+`geometric_asian.jl` computes continuously monitored, fixed-strike call and
+put prices by Fourier inversion. `geometric_asian_ode.jl` benchmarks the
+nonautonomous Riccati equation against a diagonal Padé reference at order
+3/4. Both take an output directory. For the standalone grading, common-grid,
+factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf
+reproducibility directory to find stored inputs and route outputs.
+
+To regenerate the raw linear and European observations at one horizon:
 
 ```sh
 julia --project=. scripts/paper_figures.jl /path/to/results
@@ -245,7 +265,6 @@ Short-horizon full comparisons can also be generated with
 
 AI-assisted review and implementation changes were made with OpenAI Codex.
 The paper's Declaration of AI assistance records the current scope of that
-work, including any regenerated numerical figures. Figures are produced
-by executing Julia numerical code, not by generative image tools.
+work. Julia generates the numerical observations and LaTeX renders the manuscript figures.
 The minimum-version `[compat]` bounds and the finer predictor–corrector
 meshes in the figure driver were added later with Anthropic's Claude Code.

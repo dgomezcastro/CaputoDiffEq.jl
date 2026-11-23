@@ -224,7 +224,7 @@ in both panels. The accompanying timing trials record the three individual
 solve times for each setting tested, including the points used to locate the
 time limit. Kernel fitting and reference quadrature are outside the timings.
 
-For the short-horizon Riccati curves in Figures 3 and 5 and the cap-sensitivity checks, run
+For the initial short-horizon Riccati curves and the cap-sensitivity checks, run
 `julia --project=. scripts/short_horizon_adaptive.jl /path/to/Overleaf/figures/reproducibility`.
 At each horizon each controller halves the indicator scale until it first
 accepts at least 512 intervals. The step cap is
@@ -233,6 +233,13 @@ observations and the comparisons with the absolute and infinite caps. The
 standalone run reads the European reference grids from
 `short-horizon-benchmarks/` in the Overleaf archive. The full manuscript
 driver uses the reference grids it generates in the same run.
+
+To extend the European and geometric Asian transform curves in Figures 3 and 5, run
+`julia --project=. scripts/transform_work_precision.jl /path/to/Overleaf/figures/reproducibility`.
+The driver keeps the baseline records from `figure-runs/`, `geometric-asian/`,
+and `adaptive-short/`. It refines every curve whose last measured solve
+takes less than 0.15 s and saves the combined plot inputs in `transform-work/`,
+along with the three warmed times for every new setting and the Padé evaluation checks.
 
 For the standalone grading, common-grid,
 factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf

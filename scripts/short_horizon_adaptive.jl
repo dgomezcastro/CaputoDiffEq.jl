@@ -15,9 +15,13 @@ function european_benchmark(T, root)
     prob = CaputoODEProblem(rhs,0.0+0.0im,0.75,T)
     leading = rhs(prob.u0,nothing,0.0)/gamma(prob.α+1)
     q0 = abs((im*rho*nu*xi-kappa)*rhs(prob.u0,nothing,0.0))/gamma(prob.α+1)
-    horizon = T == 0.1 ? "0.1" : "1"
-    refs = get(ENV,"CAPUTO_SHORT_REFERENCES",joinpath(root,"short-horizon-benchmarks"))
-    file = joinpath(refs,"T"*horizon,"reference-finance.csv")
+    file = if T == 20
+        joinpath(root,"reference-finance.csv")
+    else
+        horizon = T == 0.1 ? "0.1" : "1"
+        refs = get(ENV,"CAPUTO_SHORT_REFERENCES",joinpath(root,"short-horizon-benchmarks"))
+        joinpath(refs,"T"*horizon,"reference-finance.csv")
+    end
     times, values = ForcedRelaxation.BenchmarkMeshes.reference_nodes(file)
     @assert length(times) == 65537 && first(times) == 0 && last(times) == T
     ref = reference_function((;t=times,u=values),prob.α,leading)

@@ -13,6 +13,7 @@ function run_experiment(file, output; settings=())
     run(addenv(cmd, settings...))
 end
 
+asian = joinpath(results,"geometric-asian")
 mktempdir() do scratch
     for T in ("0.1","1","20")
         output = joinpath(scratch,"T"*T)
@@ -24,15 +25,16 @@ mktempdir() do scratch
             end
         end
     end
-    run_experiment("short_horizon_adaptive.jl",results; settings=("CAPUTO_SHORT_REFERENCES"=>scratch,))
+    short_references = ("CAPUTO_SHORT_REFERENCES"=>scratch,)
+    run_experiment("short_horizon_adaptive.jl",results; settings=short_references)
+    run_experiment("geometric_asian_ode.jl",asian)
+    run_experiment("transform_work_precision.jl",results; settings=short_references)
     factors = joinpath(scratch,"factors")
     run_experiment("weak_markovian_horizons.jl",factors)
     cp(joinpath(factors,"horizon-diagnostic.csv"),joinpath(figure_runs,"horizon-diagnostic.csv");force=true)
 end
 
-asian = joinpath(results,"geometric-asian")
 run_experiment("geometric_asian_price_convergence.jl",asian)
-run_experiment("geometric_asian_ode.jl",asian)
 run_experiment("european_price_convergence.jl",joinpath(results,"european"))
 
 # The comparison tables also use the previously published relaxation and

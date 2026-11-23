@@ -11,9 +11,9 @@ end
 const TIME_BUDGET = 0.1
 const METHODS = ("AB1 uniform","AB1 graded","PC uniform","PC graded",
                  "AB1 adaptive","PC adaptive","Weak-Markovian 21","Weak-Markovian 253")
-# Resolve the coarse end of the T=20 graded PC curve before resuming powers of two.
-const GRADED_PC_T20_INTERVALS = (4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48,
-                                56, 64, 80, 96, 112, 128, 160, 192, 224)
+const COARSE_PC_INTERVALS = (8, 12, 16, 24, 32, 48)
+# Supplement the fast end of the T=20 adaptive PC curve in k = -log2(epsilon).
+const FAST_ADAPTIVE_PC_LEVELS = ((2.0:0.5:3.5)..., (4.0:0.25:5.75)...)
 
 function measure(prob, method, level, kernels)
     adaptive = endswith(method,"adaptive")
@@ -56,11 +56,14 @@ function sample_curve(prob,method,kernels)
     adaptive = endswith(method,"adaptive")
     initial_level = adaptive && prob.T <= 1 ? 12.0 : 6.0
     increment = adaptive && prob.T > 1 ? 0.5 : 1.0
-    levels = if method == "PC graded" && prob.T == 20
-        Iterators.flatten((log2.(GRADED_PC_T20_INTERVALS), Iterators.countfrom(8.0)))
+    coarse_levels = if prob.T == 20 && method == "PC graded"
+        log2.(COARSE_PC_INTERVALS)
+    elseif prob.T == 20 && method == "PC adaptive"
+        FAST_ADAPTIVE_PC_LEVELS
     else
-        Iterators.countfrom(initial_level,increment)
+        ()
     end
+    levels = Iterators.flatten((coarse_levels, Iterators.countfrom(initial_level,increment)))
     trials = NamedTuple[]
     selected = Int[]
     for level in levels

@@ -74,6 +74,22 @@ def build_tables(root):
                                  r["common_error"], r["max_time"], r["terminal_error"]))
     write(tables / "common-grid.csv", "problem mesh steps nodal common peak terminal", trajectories)
 
+    forced = read(root / "forced-relaxation.csv")
+    meshes_at_scale = {}
+    for row in forced:
+        k = int(-math.log2(float(row["epsilon"])))
+        mesh = (row["mesh"], float(row["r"]) if row["r"] else None)
+        meshes_at_scale.setdefault(k, {})[mesh] = row
+    comparison_meshes = [("adaptive", None), ("uniform", 1.0), ("graded", 1.5),
+                         ("graded", 3.0), ("right-graded", 3.0)]
+    forced_table = []
+    for k, measurements in sorted(meshes_at_scale.items()):
+        rows = [measurements[mesh] for mesh in comparison_meshes]
+        steps, = {row["steps"] for row in rows}
+        forced_table.append((k, steps, *(row["trajectory"] for row in rows)))
+    write(tables / "forced-relaxation.csv", "k steps adaptive uniform leftweak leftstrong rightstrong",
+          forced_table)
+
     kernels = {(r["problem"], float(r["T"]), r["rule"]):
                (100*float(r["kernel_l1_relative"]), r["imex_total_error"])
                for r in read(figures / "horizon-diagnostic.csv") if r["target_positive"] == "21"}

@@ -178,7 +178,7 @@ nodes within `2e-6`. These regression checks complement the mathematical analysi
 they do not prove the adaptive estimator reliable.
 
 The manuscript experiment drivers live in `scripts/`. To regenerate the CSV
-inputs for all five LaTeX figures and all eight numerical tables, pass the
+inputs for all five LaTeX figures and all nine numerical tables, pass the
 Overleaf reproducibility directory from the package checkout.
 
 ```sh
@@ -186,14 +186,21 @@ julia --project=. scripts/manuscript_data.jl /path/to/Overleaf/figures/reproduci
 ```
 
 The manuscript builds the figures with PGFPlots and reads the table CSVs
-with PGFPlotstable and booktabs. To rebuild only the eight table CSVs from
+with PGFPlotstable and booktabs. To rebuild only the nine table CSVs from
 existing raw measurements, run
 `python3 scripts/manuscript_tables.py /path/to/Overleaf/figures/reproducibility`.
 The exporter uses the Python standard library. For the Asian application,
 `geometric_asian.jl` computes continuously monitored, fixed-strike call and
 put prices by Fourier inversion. `geometric_asian_ode.jl` benchmarks the
 nonautonomous Riccati equation against a diagonal Padé reference at order
-3/4. Both take an output directory. For the standalone grading, common-grid,
+3/4. Both take an output directory.
+
+`forced_relaxation.jl` takes the Overleaf reproducibility directory and compares
+adaptive, uniform and power-graded PC for a half-order equation with exponential
+forcing. It matches interval counts and finds the maximum trajectory error
+against the exact solution on every affine cell.
+
+For the standalone grading, common-grid,
 factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf
 reproducibility directory to find stored inputs and route outputs.
 

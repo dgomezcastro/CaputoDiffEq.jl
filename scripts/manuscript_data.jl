@@ -37,6 +37,7 @@ run_experiment("geometric_asian_ode.jl",asian)
 # European validation protocols. The factor study reads the fine T=20 reference.
 run_experiment("graded_validation.jl",joinpath(results,"graded-validation"))
 run_experiment("common_grid.jl",joinpath(results,"common-grid.csv"))
+run_experiment("forced_relaxation.jl",results)
 run_experiment("factor_time_validation.jl",joinpath(results,"factor-time-validation.csv");
                settings=("CAPUTO_RESULTS_DIR"=>results,))
 

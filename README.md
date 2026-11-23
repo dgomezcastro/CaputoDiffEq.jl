@@ -217,6 +217,16 @@ the effect of refining the sampling grid and independent three-horizon
 work–precision curves. At half order the 21- and 253-factor runs use the
 Abi Jaber geometric kernels.
 
+For the adaptive curves of the three short-horizon ODE comparisons, run
+`julia --project=. scripts/short_horizon_adaptive.jl /path/to/Overleaf/figures/reproducibility`.
+At each horizon each controller halves the indicator scale until it first
+accepts at least 512 intervals. The step cap is
+`min(1,T)*sqrt(epsilon)`. The `adaptive-short/` CSVs contain the plotted
+observations and the comparisons with the absolute and infinite caps. The
+standalone run reads the European reference grids from
+`short-horizon-benchmarks/` in the Overleaf archive. The full manuscript
+driver uses the reference grids it generates in the same run.
+
 For the standalone grading, common-grid,
 factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf
 reproducibility directory to find stored inputs and route outputs.

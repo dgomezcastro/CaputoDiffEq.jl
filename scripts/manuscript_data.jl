@@ -24,6 +24,7 @@ mktempdir() do scratch
             end
         end
     end
+    run_experiment("short_horizon_adaptive.jl",results; settings=("CAPUTO_SHORT_REFERENCES"=>scratch,))
     factors = joinpath(scratch,"factors")
     run_experiment("weak_markovian_horizons.jl",factors)
     cp(joinpath(factors,"horizon-diagnostic.csv"),joinpath(figure_runs,"horizon-diagnostic.csv");force=true)

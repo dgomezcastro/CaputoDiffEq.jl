@@ -69,7 +69,7 @@ function solve(prob::CaputoODEProblem, alg::WeakLocal{A,<:IMEXEuler}) where {A}
         for n in eachindex(c)
             factors[n], value = _imex_factor(factors[n], value, h, g, 1 + h * rates[n], c[n])
         end
-        u[j] = _check_finite_state(value, "weak-local solution at t=$(t[j])")
+        u[j] = _check_finite_state(value, "weak-local solution", t[j])
         g = _rhs(prob, u[j], t[j])
     end
     return CaputoODESolution(u, t)
@@ -94,7 +94,7 @@ function solve(prob::CaputoODEProblem, alg::WeakLocal{A,Solver};
         F = function(v, p, t)
             physical = reconstruct(v)
             g = _check_rhs_shape(physical, prob.f(physical, p, t))
-            _check_finite_state(g, "weak-local right-hand side at t=$t")
+            _check_finite_state(g, "weak-local right-hand side", t)
             return [-rates[n] * v[n] + g for n in eachindex(c)]
         end
     else
@@ -103,7 +103,7 @@ function solve(prob::CaputoODEProblem, alg::WeakLocal{A,Solver};
         F = function(v, p, t)
             physical = reconstruct(v)
             g = _check_rhs_shape(physical, prob.f(physical, p, t))
-            _check_finite_state(g, "weak-local right-hand side at t=$t")
+            _check_finite_state(g, "weak-local right-hand side", t)
             return -v .* transpose(rates) .+ vec(g)
         end
     end

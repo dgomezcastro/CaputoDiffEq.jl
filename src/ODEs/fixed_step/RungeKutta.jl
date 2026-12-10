@@ -68,7 +68,7 @@ function solve(prob::CaputoODEProblem, alg::RungeKuttaExplicitCaputoODEAlgorithm
         for i in eachindex(b)
             value += hα * b[i] * K[i]
         end
-        u[k + 1] = _check_finite_state(value, "Volterra RK solution at t=$(t[k + 1])")
+        u[k + 1] = _check_finite_state(value, "Volterra RK solution", t[k + 1])
         g[k + 1] = _rhs(prob, u[k + 1], t[k + 1])
     end
     return CaputoODESolution(u, t)

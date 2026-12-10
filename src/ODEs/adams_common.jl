@@ -13,10 +13,17 @@ _copy_state(x::AbstractArray) = copy(x)
 _state_norm(x::Number) = abs(x)
 _state_norm(x::AbstractArray) = norm(x)
 
-function _check_finite_state(x, context)
+# The message names the state and, when given, its time. It is built only when
+# the check fails, so that formatting the time costs nothing in a normal step.
+function _check_finite_state(x, context, t = nothing)
     finite = x isa Number ? isfinite(x) : x isa AbstractArray && all(isfinite, x)
-    finite || throw(DomainError(x, "$context must contain only finite numbers"))
+    finite || _throw_nonfinite(x, context, t)
     return x
+end
+
+@noinline function _throw_nonfinite(x, context, t)
+    subject = t === nothing ? context : "$context at t=$t"
+    throw(DomainError(x, "$subject must contain only finite numbers"))
 end
 
 function _check_rhs_shape(u, g)
@@ -42,7 +49,7 @@ end
 # such as the forcing at the predictor, does not need the copy.
 function _rhs(prob, u, t; copy::Bool = true)
     g = _check_rhs_shape(u, prob.f(u, prob.p, t))
-    _check_finite_state(g, "right-hand side at t=$t")
+    _check_finite_state(g, "right-hand side", t)
     g = convert(typeof(u), g)
     return copy ? _copy_state(g) : g
 end
@@ -168,21 +175,36 @@ function _pc_last_cell(predictor::Array, value::Array, left, right, current)
     return predictor, value
 end
 
-# `buffer` is an optional work array from `_state_buffer`, reused for the
-# predictor at every step of a solve.
+# The AB1 and PC history sums are separate functions so that each is compiled
+# for its own loop. `buffer` is an optional work array from `_state_buffer`,
+# reused for the predictor at every step of a solve.
 function _adams_step(prob, u0, t, tnew, g, corrector;
                      cache = nothing, invgammaα1 = inv(gamma(prob.α + 1)), buffer = nothing)
+    if corrector
+        value = _pc_step(prob, u0, t, tnew, g, cache, invgammaα1, buffer)
+    else
+        value = _ab1_step(prob, u0, t, tnew, g, cache, invgammaα1)
+    end
+    return _check_finite_state(value, "solution", tnew)
+end
+
+# The finiteness check stays with the caller: checking inside this function
+# made its history loop markedly slower on a nonuniform mesh.
+@noinline function _ab1_step(prob, u0, t, tnew, g, cache, invgammaα1)
     n = length(t)
     value = _copy_state(u0)
-    if !corrector
-        for i in 1:n
-            right_endpoint = i == n ? tnew : t[i+1]
-            mass = cache === nothing ?
-                _rl_mass(prob.α, tnew, t[i], right_endpoint, invgammaα1) : cache[n-i+1]
-            value = _add_scaled(value, mass, g[i])
-        end
-        return _check_finite_state(value, "solution at t=$tnew")
+    for i in 1:n
+        right_endpoint = i == n ? tnew : t[i+1]
+        mass = cache === nothing ?
+            _rl_mass(prob.α, tnew, t[i], right_endpoint, invgammaα1) : cache[n-i+1]
+        value = _add_scaled(value, mass, g[i])
     end
+    return value
+end
+
+function _pc_step(prob, u0, t, tnew, g, cache, invgammaα1, buffer)
+    n = length(t)
+    value = _copy_state(u0)
     predictor = _copy_state!(buffer, u0)
     for i in 1:n-1
         left, right = cache === nothing ?
@@ -192,9 +214,8 @@ function _adams_step(prob, u0, t, tnew, g, corrector;
     left, diagonal = cache === nothing ?
         _rl_cell_weights(prob.α, tnew, t[n], tnew, invgammaα1) : cache[1]
     predictor, value = _pc_last_cell(predictor, value, left, diagonal, g[n])
-    _check_finite_state(predictor, "predictor at t=$tnew")
-    value = _add_scaled(value, diagonal, _rhs(prob, predictor, tnew; copy = false))
-    return _check_finite_state(value, "solution at t=$tnew")
+    _check_finite_state(predictor, "predictor", tnew)
+    return _add_scaled(value, diagonal, _rhs(prob, predictor, tnew; copy = false))
 end
 
 function _solve_adams(prob, mesh, corrector)

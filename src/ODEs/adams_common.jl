@@ -97,34 +97,79 @@ function _adams_cache(α, h, n, corrector, invgammaα1)
     return [_rl_mass(α, j * h, zero(h), h, invgammaα1) for j in 1:n]
 end
 
+# History updates. A scalar state uses the plain expressions below. A state
+# stored in an `Array` is updated in place, in one pass over its components
+# per history cell, so the weights of a cell are computed once and shared by
+# all components. Each component sees the same floating-point operations, in
+# the same order, as a scalar solve, so stacking independent scalar equations
+# into one vector problem reproduces their separate solutions exactly.
+
+"""Return `y + a*x`, overwriting `y` when it is an `Array`."""
+_add_scaled(y, a, x) = y + a * x
+function _add_scaled(y::Array, a, x)
+    @inbounds @simd for k in eachindex(y, x)
+        y[k] += a * x[k]
+    end
+    return y
+end
+
+"""Add an interior history cell to the AB1 predictor and the AM2 corrector."""
+function _pc_cell(predictor, value, left, right, current, next)
+    predictor += (left + right) * current
+    value += left * current
+    value += right * next
+    return predictor, value
+end
+function _pc_cell(predictor::Array, value::Array, left, right, current, next)
+    weight = left + right
+    @inbounds @simd for k in eachindex(predictor, value, current, next)
+        x = current[k]
+        predictor[k] += weight * x
+        value[k] = (value[k] + left * x) + right * next[k]
+    end
+    return predictor, value
+end
+
+"""Add the newest history cell. Its right value is the predictor, added later."""
+function _pc_last_cell(predictor, value, left, right, current)
+    predictor += (left + right) * current
+    value += left * current
+    return predictor, value
+end
+function _pc_last_cell(predictor::Array, value::Array, left, right, current)
+    weight = left + right
+    @inbounds @simd for k in eachindex(predictor, value, current)
+        x = current[k]
+        predictor[k] += weight * x
+        value[k] += left * x
+    end
+    return predictor, value
+end
+
 function _adams_step(prob, u0, t, tnew, g, corrector;
                      cache = nothing, invgammaα1 = inv(gamma(prob.α + 1)))
     n = length(t)
     value = _copy_state(u0)
-    predictor = _copy_state(u0)
-    diagonal = zero(tnew)
-    for i in 1:n
-        right_endpoint = i == n ? tnew : t[i+1]
-        if corrector
-            left, right = cache === nothing ?
-                _rl_cell_weights(prob.α, tnew, t[i], right_endpoint, invgammaα1) : cache[n-i+1]
-            predictor += (left + right) * g[i]
-            value += left * g[i]
-            if i < n
-                value += right * g[i+1]
-            else
-                diagonal = right
-            end
-        else
+    if !corrector
+        for i in 1:n
+            right_endpoint = i == n ? tnew : t[i+1]
             mass = cache === nothing ?
                 _rl_mass(prob.α, tnew, t[i], right_endpoint, invgammaα1) : cache[n-i+1]
-            value += mass * g[i]
+            value = _add_scaled(value, mass, g[i])
         end
+        return _check_finite_state(value, "solution at t=$tnew")
     end
-    if corrector
-        _check_finite_state(predictor, "predictor at t=$tnew")
-        value += diagonal * _rhs(prob, predictor, tnew)
+    predictor = _copy_state(u0)
+    for i in 1:n-1
+        left, right = cache === nothing ?
+            _rl_cell_weights(prob.α, tnew, t[i], t[i+1], invgammaα1) : cache[n-i+1]
+        predictor, value = _pc_cell(predictor, value, left, right, g[i], g[i+1])
     end
+    left, diagonal = cache === nothing ?
+        _rl_cell_weights(prob.α, tnew, t[n], tnew, invgammaα1) : cache[1]
+    predictor, value = _pc_last_cell(predictor, value, left, diagonal, g[n])
+    _check_finite_state(predictor, "predictor at t=$tnew")
+    value = _add_scaled(value, diagonal, _rhs(prob, predictor, tnew))
     return _check_finite_state(value, "solution at t=$tnew")
 end
 

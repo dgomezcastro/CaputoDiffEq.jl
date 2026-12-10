@@ -72,6 +72,21 @@ weights use formulas designed to avoid cancellation for short old cells.
 Direct history summation costs `O(N^2)` work and `O(N*d)` stored state for
 an `N`-step, `d`-component problem.
 
+For a state stored in an `Array`, each step computes the weights of every
+history cell once and applies them to all components in a single in-place
+pass. Independent scalar equations on a common mesh can therefore be solved
+as one vector problem: every weight is computed once rather than once per
+equation, and each component reproduces its separate scalar solution
+exactly, because it sees the same floating-point operations in the same
+order. This matters most on nonuniform and adaptive meshes, where the
+weights cannot be reused between steps:
+
+```julia
+# The equations D^α u_j = a_j - u_j for j = 1, 2, solved as one problem.
+stacked = CaputoODEProblem((u, p, t) -> p .- u, zeros(2), 0.6, 1.0, [1.0, 2.0])
+sol = solve(stacked, PredictorCorrector(mesh))
+```
+
 ## Adaptive controllers
 
 ```julia

@@ -1,236 +1,243 @@
 # CaputoDiffEq.jl
 
-Numerical methods for
+Julia solvers for ordinary differential equations with a Caputo derivative,
 
 ```math
-{}^C D^\alpha u(t)=f(u(t),p,t),\qquad u(0)=u_0,\quad 0<\alpha\le1.
+{}^C\!D^\alpha u(t) = f(u(t), p, t), \qquad u(0) = u_0, \qquad 0 < \alpha \le 1,
 ```
 
-The Adams implementations use the Volterra formulation with kernel
-`t^(α-1)/gamma(α)`, retaining the entire history and the initial value.
-They correspond to the AB1 and AB1–AM2 predictor–corrector methods in
-*Variable-step Adams-type schemes for fractional ODEs*.
+written in Volterra form,
 
-## Basic use
-
-The package requires Julia 1.10 or later. `Project.toml` declares the minimum
-compatible versions of Julia and of every dependency, not the versions used
-for a particular run. On 18 November 2026 the regression suite passed on
-Julia 1.10.13, 1.11.9, 1.12.7, 1.13.3 and 1.13.4 with the newest admissible
-dependencies, and on Julia 1.10.13 with every dependency pinned to its
-declared minimum. Lower bounds older than those in `Project.toml` were not
-tested. `Manifest.toml` is not tracked in this repository: the resolved
-environment behind the manuscript's figures is archived with the paper, in
-its `figures/reproducibility/` directory.
-
-Development currently uses Julia 1.13.4. With Juliaup, select that release
-for this checkout:
-
-```sh
-juliaup add 1.13.4
-juliaup override set 1.13.4
-julia --project=. -e 'using Pkg; Pkg.instantiate()'
+```math
+u(t) = u_0 + \int_0^t K_\alpha(t-s)\, f(u(s), p, s)\, \mathrm{d}s,
+\qquad K_\alpha(t) = \frac{t^{\alpha-1}}{\Gamma(\alpha)} .
 ```
 
-Run the override command from the repository directory. It selects Julia for
-this checkout without changing the global default. To run checks without a
-directory override, use `julia +1.13.4 --project=. -e 'using Pkg; Pkg.test()'`.
-Figure-generation scripts are separate from the test suite.
+The package provides
+
+- **fractional Adams methods** on arbitrary meshes: the explicit Adams–Bashforth
+  rule (AB1) and the AB1–AM2 predictor–corrector (PC) of Diethelm, Ford and
+  Freed, with exact product-integration weights on nonuniform meshes;
+- **uniform, prescribed and adaptive meshes**, including power-graded meshes
+  and two adaptive step-size controllers with a selectable norm;
+- **scalar, complex and vector states**; independent equations can be solved
+  as one vector problem that shares the quadrature weights;
+- **weak-Markovian methods**, which replace the kernel by a sum of
+  exponentials (Bayer–Breneis and Abi Jaber rules) and integrate the
+  resulting system by IMEX Euler or any OrdinaryDiffEq solver.
+
+The methods, their analysis and the numerical experiments are described in
+the manuscript *Time-step selection and derivative reconstruction for
+fractional Adams methods* by David Gómez-Castro. The drivers for all of its
+figures and tables are in [`scripts/`](scripts/README.md).
+
+## Installation
+
+CaputoDiffEq.jl requires Julia 1.10 or later. It is not registered; add it
+from GitHub:
+
+```julia
+using Pkg
+Pkg.add(url = "https://github.com/dgomezcastro/CaputoDiffEq.jl")
+```
+
+## Quick start
 
 ```julia
 using CaputoDiffEq
 
-f(u, p, t) = p - u
-prob = CaputoODEProblem(f, 2.0, 0.6, 1.0, 1.0)
-sol = solve(prob, PredictorCorrector(0.03))
-@assert sol.t[end] == prob.T  # the final interval is shortened if needed
+# Fractional relaxation D^α u = 1 - u, u(0) = 0, with α = 0.6 on [0, 20].
+f(u, p, t) = 1 - u
+prob = CaputoODEProblem(f, 0.0, 0.6, 20.0)
+
+sol = solve(prob, PredictorCorrector(20 / 1024))   # uniform step
+sol.t[end], sol.u[end]                             # (20.0, 0.9216...)
 ```
 
-`f` is out of place: it returns a scalar or an array with the same shape as
-`u0`. Real, complex, and vector states are supported. Integer initial data
-are promoted to floating point. The parameter argument is passed through
-unchanged. Solvers reject invalid orders, time steps, grids, and nonfinite
-states. At `T=0` they return the initial value without calling `f`.
+`CaputoODEProblem(f, u0, α, T[, p])` defines the problem on `[0, T]`. The
+right-hand side `f(u, p, t)` is out of place: it returns a number, or an array
+with the shape of `u0`. The parameter `p` is passed through unchanged. A
+solution `sol` holds the mesh `sol.t` and the nodal values `sol.u`.
 
-## Prescribed and graded grids
+## Methods
 
-The same solvers accept strictly increasing vectors starting at zero and
-ending at `T`:
+| Algorithm | Method |
+|---|---|
+| `ExplicitEuler(mesh)` | AB1: the right-hand side is constant on each cell |
+| `PredictorCorrector(mesh)` | AB1–AM2 predictor–corrector: AB1 predicts the new value, AM2 integrates the piecewise linear interpolant |
+| `ExplicitEulerAdaptive(; α, ε, dtmax, ...)` | AB1 with an adaptive step-size controller |
+| `PredictorCorrectorAdaptive(; α, ε, dtmax, ...)` | PC with an adaptive step-size controller |
+| `WeakLocal(kernel, CaputoDiffEq.IMEXEuler(dt))` | weak-Markovian method with IMEX Euler |
+| `WeakLocal(kernel, ode_algorithm)` | weak-Markovian method with an OrdinaryDiffEq solver |
+| `RKSchemeLubichExample13(dt)` | experimental Volterra Runge–Kutta tableau for α = 1/2 |
+
+Both Adams methods keep the full history and the initial value. The new-node
+weight of the corrector is `h^α / Γ(α + 2)`. Direct history summation costs
+`O(N²)` operations for `N` steps; on a uniform mesh the weights are computed
+once and reused at equal lags. The `Adaptative` spellings of the adaptive
+constructors remain as aliases.
+
+## Meshes
+
+A scalar `dt` gives a uniform mesh whose last step is shortened to end at `T`.
+A vector gives a prescribed mesh; it must start at `0`, increase strictly and
+end at `T`.
+
+The solution of a Caputo equation is usually singular at `t = 0`: the
+right-hand side along the solution varies like `t^α` near zero. The
+power-graded mesh `t_n = T (n/N)^r` concentrates steps there. For this
+generic behaviour, PC attains its full nodal order `1 + α` when
+`r ≥ (1 + α)/(2α)`; fractional relaxation shows that a smaller exponent
+loses this order.
 
 ```julia
-N = 256
-r = (1 + prob.α) / prob.α
-mesh = prob.T .* (collect(0:N) ./ N) .^ r
+α, T, N = prob.α, prob.T, 256
+r = (1 + α) / (2α)
+mesh = T .* ((0:N) ./ N) .^ r
+
 pc = solve(prob, PredictorCorrector(mesh))
 ab1 = solve(prob, ExplicitEuler(mesh))
 ```
 
-The corrector includes every earlier right-hand-side value and uses the
-AB1 predictor only at the new node. The new-node weight is
-`h^α/gamma(α+2)`. Uniform-grid lag weights are cached; nonuniform-grid
-weights use formulas designed to avoid cancellation for short old cells.
-Direct history summation costs `O(N^2)` work and `O(N*d)` stored state for
-an `N`-step, `d`-component problem.
-
-For a state stored in an `Array`, each step computes the weights of every
-history cell once and applies them to all components in a single in-place
-pass. Independent scalar equations on a common mesh can therefore be solved
-as one vector problem: every weight is computed once rather than once per
-equation, and each component reproduces its separate scalar solution
-exactly, because it sees the same floating-point operations in the same
-order. This matters most on nonuniform and adaptive meshes, where the
-weights cannot be reused between steps:
+## Adaptive step-size control
 
 ```julia
-# The equations D^α u_j = a_j - u_j for j = 1, 2, solved as one problem.
-stacked = CaputoODEProblem((u, p, t) -> p .- u, zeros(2), 0.6, 1.0, [1.0, 2.0])
-sol = solve(stacked, PredictorCorrector(mesh))
-```
-
-## Adaptive controllers
-
-```julia
-alg = PredictorCorrectorAdaptive(α=prob.α, ε=1e-3,
-                                dtmax=0.05, n_max=100_000)
+alg = PredictorCorrectorAdaptive(α = prob.α, ε = 1e-3, dtmax = 0.25)
 sol = solve(prob, alg)
+length(sol.t) - 1                                  # number of accepted steps
 ```
 
-`ExplicitEulerAdaptive` and `PredictorCorrectorAdaptive` implement the
-paper's explicit history-based controllers. The original `Adaptative`
-spellings remain aliases for compatibility. `initial_indicator` can supply
-`norm(f_u(u0,0)*f(u0,0))/gamma(α+1)` directly; otherwise a centred directional
-difference estimates it. If the right-hand side is defined only on a
-restricted state domain, supply this indicator to avoid finite-difference
-evaluations outside that domain.
+The AB1 controller limits the variation of the right-hand side on each step;
+the PC controller uses its first and second divided differences. Each step
+is also capped by `dtmax` and by the remaining time. The first step uses the
+indicator `q0 = norm(∂f/∂u(u0, 0) f(u0, 0)) / Γ(1 + α)`, which is estimated by
+a finite difference unless `initial_indicator` supplies it. Supply it when
+`f` is defined only on a restricted set of states.
 
-The keyword `norm` sets the norm in which both controllers measure their
-indicators, and in which `initial_indicator` is understood. The default is
-`LinearAlgebra.norm`, the Euclidean norm, which is `abs` for a scalar
-state. For a vector state, a weighted norm lets the components that matter
-most control the step. For example, if a quantity of interest is
-`sum(c .* u)`, the weighted norm `x -> sum(abs.(c) .* abs.(x))` bounds the
-change of that quantity caused by a change `x` of the state:
+> [!IMPORTANT]
+> `ε` is an indicator scale, not a guaranteed error bound. An indicator can
+> vanish: for `f(u, p, t) = t` and `u0 = 0` the uncapped controller steps
+> directly to `T`. Use a finite `dtmax` and refine it together with `ε` in
+> convergence studies. A run that exceeds `n_max` accepted steps, or cannot
+> advance time, raises an error instead of returning a partial trajectory.
+
+The keyword `norm` sets the norm in which the indicators are measured. The
+default is `LinearAlgebra.norm`, the Euclidean norm (`abs` for a scalar). For
+a vector state, a weighted norm lets the components that matter most for a
+quantity of interest control the step. If that quantity is `sum(c .* u)`,
+the norm `x -> sum(abs.(c) .* abs.(x))` bounds its change. Scaling the norm by
+a constant is equivalent to dividing `ε` by it.
+
+## Systems and stacked equations
+
+Vector states are updated in place: each step computes the weight of every
+history cell once and applies it to all components. Independent scalar
+equations can therefore be solved together on one mesh. Each weight is then
+computed once instead of once per equation, which matters most on graded and
+adaptive meshes, where the weights cannot be reused between steps. Each
+component repeats the floating-point operations of its scalar solve, so the
+results are identical to separate solves.
 
 ```julia
-c = [1.0, 0.01]
-alg = PredictorCorrectorAdaptive(α=0.6, ε=1e-3, dtmax=0.05,
-                                 norm=x -> sum(abs.(c) .* abs.(x)))
+# D^α u_j = a_j - u_j for three values of a_j, solved as one problem.
+a = [0.5, 1.0, 2.0]
+stacked = CaputoODEProblem((u, p, t) -> p .- u, zeros(3), 0.6, 20.0, a)
+sol = solve(stacked, PredictorCorrector(mesh))
+sol.u[end] ≈ a .* pc.u[end]                        # true, by linearity
 ```
 
-Scaling the norm by a constant is equivalent to dividing `ε` by it.
+The manuscript prices European and geometric Asian options in the rough
+Heston model this way, solving the Riccati equations of all Fourier
+arguments of one price as a single system. Its adaptive runs use the norm
+weighted by the quadrature weights of the price.
 
-**`ε` is an indicator scale, not a proved global error bound.**
-For example, the uncapped controller can miss `f(u,p,t)=t` because its
-startup indicator vanishes. Zero indicators impose no restriction other
-than `dtmax` and the final time. Refine a finite maximum-step cap in
-convergence studies. Exceeding `n_max` accepted steps or reaching a step
-that cannot advance time raises an error; a partial trajectory is not
-silently returned as a completed solution.
+## Weak-Markovian approximations
 
-The excluded file `explicit_Euler_adaptative_extrapolation.jl` is an old,
-unvalidated prototype. It is not loaded or part of the supported API.
-
-## Exponential-kernel approximations
-
-`WeakLocal(approximation, CaputoDiffEq.IMEXEuler(dt))` and
-`WeakLocal(approximation, ode_algorithm)` for OrdinaryDiffEq algorithms solve
-the system associated with a finite exponential kernel. Its factors start at zero and the
-reconstructed state is `u0 + sum(w[n]*factor[n])`. There are two distinct
-errors: approximation of the fractional kernel and time integration of
-the factor system. Refining the ODE time step alone cannot eliminate a
-fixed-kernel error plateau. `IMEXEuler` updates the factors of an `Array`
-state in place, so stacked scalar equations again reproduce their separate
-solutions exactly.
-
-For `1/2 < α < 1`, the practical Bayer–Breneis preset uses the problem's
-horizon and selects the Gaussian order and interval count:
+`WeakLocal(approximation, solver)` replaces `K_α` by a finite sum of decaying
+exponentials and solves the resulting system of ordinary differential
+equations. The error has two parts, from the kernel and from the time
+integration; refining the time step alone cannot remove the first.
 
 ```julia
-approximation = WeakLocalApproximationBB2023(prob.α, 255; T=prob.T)
-@show approximation.m approximation.n length_of_basis(approximation)
-sol = solve(prob, WeakLocal(approximation, CaputoDiffEq.IMEXEuler(prob.T / 1024)))
+kernel = WeakLocalApproximationBB2023(prob.α, 255; T = prob.T)
+length_of_basis(kernel)                            # 257 exponentials at α = 0.6
+sol = solve(prob, WeakLocal(kernel, CaputoDiffEq.IMEXEuler(prob.T / 1024)))
 ```
 
-Here `255` targets **positive-rate nodes**, not total factors. Rounding the
-recommended `m,n` gives `m*n` positive-rate nodes plus one zero-rate mode;
-the interval formula retains the requested positive-node target. Always
-report `length_of_basis(approximation)`. For example, target 255 gives
-257 factors at `α=0.6`, but 253 factors at `α=0.75`. Target 21 gives
-22 and 21 factors, respectively. The
-two-argument constructor defaults to `rule=:practical, optimize_zero=true`.
-The interval prescription follows Section 4.2 and the zero-mode weight
-minimises the kernel's full `L²(0,T)` error with all other nodes and weights
-fixed, as recommended in Remark 2.14 of
-[Bayer and Breneis (2023)](https://www.wias-berlin.de/people/bayerc/files/breneis_21.pdf).
-This choice also matches the integrated kernel mass up to numerical rounding.
-The practical parameter prescription is empirical; it does not guarantee
-a requested solution accuracy or a global convergence order.
+- `WeakLocalApproximationBB2023(α, target; T)` is the practical Gaussian
+  rule of Bayer and Breneis (2023, Section 4.2) for `1/2 < α < 1`. `target`
+  counts the exponentials with positive rate. The rule rounds the number of
+  Gaussian nodes, so always report `length_of_basis(kernel)`. The weight of
+  the zero-rate term minimises the kernel's `L²(0, T)` error (their
+  Remark 2.14); `optimize_zero = false` turns this off. The three-argument
+  form `WeakLocalApproximationBB2023(α, m, n)` keeps the original
+  unit-horizon rule.
+- `WeakLocalApproximationJaber2019(α, N, T[, r])` uses geometrically spaced
+  rates (Abi Jaber, 2019). Without `r`, it fits the squared kernel error on
+  `[1e-5, T]`, which excludes the singular origin.
 
-`T` must be finite and positive. Changing the horizon rescales rates by
-`1/T` and weights by `T^(α-1)` relative to the unit-horizon rule; both are
-necessary for the fractional kernel. The three-argument call
-`WeakLocalApproximationBB2023(α,m,n)` retains its previous unit-horizon
-behaviour, with `rule=:legacy` and an unoptimised zero mode. To specify
-`m,n` while using the practical rule, pass `T=T, rule=:practical` explicitly.
-`optimize_zero=false` disables only the zero-mode adjustment. These are
-presets for the strong Gaussian kernel construction in the cited paper.
+The rates can make the system stiff. `IMEXEuler` treats the decay implicitly;
+with OrdinaryDiffEq, prefer a stiff solver and check the solution as the
+tolerances are refined.
 
-Large rates can make the factor ODE stiff. For accurate finite-factor
-solutions use a stiff OrdinaryDiffEq algorithm and check tolerance
-refinement; explicit methods such as `Tsit5()` can require extremely small
-steps. ODE tolerances control auxiliary factors, so also check the weighted
-physical solution. IMEX Euler treats decay implicitly but still requires
-time-step refinement.
+## Riemann–Liouville integrals
 
-`WeakLocalApproximationJaber2019` fits the squared kernel error on
-`[1e-5,T]` by default, excluding the singular origin. That truncated fit
-must not be reported as a full `L²(0,T)` error.
+`RLIntegral_generalized_piecewise_linear(α, T, t, values)` integrates the
+piecewise linear interpolant of nodal data against `K_α(T - s)`, with weights
+that avoid cancellation on short cells far from `T`.
+`RLIntegral_generalized_piecewise_constant(α, T, t, values)` uses instead the
+mean of the two endpoint values on each cell.
+`RLIntegral_piecewise_linear`, `RLIntegral_piecewise_constant`,
+`RLIntegral_piecewise_linear_uniform_mesh` and
+`RLIntegral_piecewise_linear_of_function` are convenience forms.
 
-## Experimental Volterra Runge–Kutta method
+## Reproducing the manuscript
 
-`RKSchemeLubichExample13(dt)` retains the historical API name for an
-`α=1/2` tableau. Its implementation uses the normalised Caputo kernel,
-the actual local step to power `α`, and piecewise-linear history evaluated
-at each stage time. Exact constant and affine forcing checks pass; no
-high-order global convergence claim is made for this combination.
+[`scripts/README.md`](scripts/README.md) lists one folder per figure, table or
+appendix, with its driver and outputs. From the package root, with the Julia
+environment archived with the manuscript,
 
-## Checks and manuscript figures
+```sh
+julia --startup-file=no --project=. scripts/run_all.jl RESULTS_DIR SETTINGS_DIR
+```
 
-Run the headless suite with
+regenerates every raw data file; `SETTINGS_DIR` is the manuscript's
+`figures/reproducibility` folder. The timings in the manuscript are
+arithmetic means of three single-thread runs after one warm-up, on an Apple
+M4 Max with Julia 1.13.4.
+
+## Tests
 
 ```sh
 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-It checks exact quadrature moments, nonzero initial states, nonuniform and
-shortened final intervals, time/parameter passing, real/complex/vector
-states, convergence against exact solutions, and adaptive termination
-failures. Independent full-time kernel integrals also reproduce the practical
-`L²` errors in Bayer–Breneis Table 2 at `H=0.1`, `T=1`, and 16/64 positive
-nodes within `2e-6`. These regression checks complement the mathematical analysis;
-they do not prove the adaptive estimator reliable.
+The tests check quadrature moments, exact solutions, nonuniform and
+shortened meshes, real, complex and vector states, stacked solves against
+separate scalar solves, the adaptive controllers and their norm, and the
+published `L²` errors of the Bayer–Breneis kernels. They were last run with
+Julia 1.13.4. `src/ODEs/adaptative/explicit_Euler_adaptative_extrapolation.jl`
+is an unvalidated prototype; it is not loaded and not part of the API.
 
-The manuscript experiment drivers live in `scripts/`, in one folder per
-figure or table. `scripts/README.md` lists each folder, the manuscript item it
-produces and its outputs. To regenerate all raw data from the package
-checkout, pass a fresh results folder and the manuscript's archived
-`figures/reproducibility` folder:
+## Citing
 
-```sh
-julia --startup-file=no --project=. scripts/run_all.jl /path/to/results /path/to/Overleaf/figures/reproducibility
+If you use CaputoDiffEq.jl, please cite the package and the manuscript
+above:
+
+```bibtex
+@software{GomezCastroCaputoDiffEq,
+  author = {Gómez-Castro, David},
+  title  = {{CaputoDiffEq.jl}},
+  year   = {2026},
+  url    = {https://github.com/dgomezcastro/CaputoDiffEq.jl}
+}
 ```
 
-The reported errors are maxima at each solver's own nodes unless a driver
-states otherwise. The timings shown in the manuscript are arithmetic means of
-three warmed single-thread runs, excluding compilation, mesh generation and
-exponential-kernel setup.
-Reference refinements and solver checks are empirical; only the Padé bound
-of the European reference and the PC acceptance audit are proved bounds.
+## License and acknowledgements
 
-AI-assisted review and implementation changes were made with OpenAI Codex.
-The paper's Declaration of AI assistance records the current scope of that
-work. Julia generates the numerical observations and LaTeX renders the manuscript figures.
-The minimum-version `[compat]` bounds, the finer predictor–corrector meshes
-in the figure driver, the in-place history updates for vector states, the
-`norm` keyword of the adaptive methods and the reorganisation of `scripts/`
-were added later with Anthropic's Claude Code.
+CaputoDiffEq.jl is released under the [MIT License](LICENSE).
+
+Parts of the implementation, tests and experiment drivers were developed
+with AI assistance: OpenAI Codex and, later, Anthropic's Claude Code. The
+manuscript's declaration of AI assistance records the scope of that work.
+Scientific verification and responsibility rest with the author.

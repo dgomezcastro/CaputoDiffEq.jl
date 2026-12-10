@@ -68,3 +68,37 @@ end
         @test maximum(diff(sol.t)) > 2minimum(diff(sol.t))
     end
 end
+
+@testset "Adaptive indicator norm" begin
+    α = 0.6
+    scalar = CaputoODEProblem((u, p, t) -> 1 - u + 0.3 * sin(5t), 0.0, α, 2.0)
+    vector = CaputoODEProblem((u, p, t) -> [1 - u[1], -2u[2] + cos(3t)], [0.0, 1.0], α, 2.0)
+    one_component = CaputoODEProblem((u, p, t) -> [1 - u[1] + 0.3 * sin(5t)], [0.0], α, 2.0)
+    for constructor in (ExplicitEulerAdaptative, PredictorCorrectorAdaptative)
+        # The default is the Euclidean norm, which is |x| for a scalar state.
+        @test constructor(α=α).norm === LinearAlgebra.norm
+        for prob in (scalar, vector)
+            reference = solve(prob, constructor(α=α, ε=0.01, dtmax=0.1))
+            explicit = solve(prob, constructor(α=α, ε=0.01, dtmax=0.1, norm=LinearAlgebra.norm))
+            @test (explicit.t, explicit.u) == (reference.t, reference.u)
+
+            # Doubling a norm is the same as halving ε, including the estimated q0.
+            doubled = solve(prob, constructor(α=α, ε=0.02, dtmax=0.1, norm=x -> 2 * norm(x)))
+            halved = solve(prob, constructor(α=α, ε=0.01, dtmax=0.1))
+            @test (doubled.t, doubled.u) == (halved.t, halved.u)
+        end
+
+        # A one-component vector measured by |x| reproduces the scalar solve.
+        scalar_sol = solve(scalar, constructor(α=α, ε=0.01, dtmax=0.1))
+        vector_sol = solve(one_component, constructor(α=α, ε=0.01, dtmax=0.1, norm=x -> abs(only(x))))
+        @test vector_sol.t == scalar_sol.t
+        @test only.(vector_sol.u) == scalar_sol.u
+
+        # A norm that ignores the oscillating component takes fewer steps.
+        everything = solve(vector, constructor(α=α, ε=0.01))
+        first_only = solve(vector, constructor(α=α, ε=0.01, norm=x -> abs(x[1])))
+        @test length(first_only.t) < length(everything.t)
+
+        @test_throws DomainError solve(vector, constructor(α=α, ε=0.01, norm=x -> -1.0))
+    end
+end

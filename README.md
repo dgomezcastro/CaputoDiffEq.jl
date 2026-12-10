@@ -103,7 +103,23 @@ difference estimates it. If the right-hand side is defined only on a
 restricted state domain, supply this indicator to avoid finite-difference
 evaluations outside that domain.
 
-**`ε` is an indicator scale, not a certified global error tolerance.**
+The keyword `norm` sets the norm in which both controllers measure their
+indicators, and in which `initial_indicator` is understood. The default is
+`LinearAlgebra.norm`, the Euclidean norm, which is `abs` for a scalar
+state. For a vector state, a weighted norm lets the components that matter
+most control the step. For example, if a quantity of interest is
+`sum(c .* u)`, the weighted norm `x -> sum(abs.(c) .* abs.(x))` bounds the
+change of that quantity caused by a change `x` of the state:
+
+```julia
+c = [1.0, 0.01]
+alg = PredictorCorrectorAdaptive(α=0.6, ε=1e-3, dtmax=0.05,
+                                 norm=x -> sum(abs.(c) .* abs.(x)))
+```
+
+Scaling the norm by a constant is equivalent to dividing `ε` by it.
+
+**`ε` is an indicator scale, not a proved global error bound.**
 For example, the uncapped controller can miss `f(u,p,t)=t` because its
 startup indicator vanishes. Zero indicators impose no restriction other
 than `dtmax` and the final time. Refine a finite maximum-step cap in

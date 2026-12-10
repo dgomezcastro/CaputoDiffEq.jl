@@ -12,24 +12,26 @@ european_startup(w) = abs((w^2-w)/2 * (ASIAN.rho*ASIAN.nu*w-ASIAN.kappa)) / gamm
 const EUROPEAN_CALL = (; name="european", problem=european_problem, moment=european_moment,
                        known_forward=true, startup=european_startup)
 
-function check_black_scholes(dir)
+function check_black_scholes(dir, T)
     model = merge(ASIAN, (; nu=0.0, theta=ASIAN.v0))
-    sd = sqrt(model.v0 * MATURITY)
-    d1 = (log(model.spot/STRIKE) + (model.rate+model.v0/2)*MATURITY) / sd
+    sd = sqrt(model.v0 * T)
+    d1 = (log(model.spot/STRIKE) + (model.rate+model.v0/2)*T) / sd
     cdf(x) = erfc(-x/sqrt(2))/2
-    exact = model.spot*cdf(d1) - STRIKE*exp(-model.rate*MATURITY)*cdf(d1-sd)
-    order, cutoff, steps = 20, 64, 64
-    plan = call_quadrature(order, cutoff, EUROPEAN_CALL; model)
-    alg = PredictorCorrector(MATURITY/steps)
+    exact = model.spot*cdf(d1) - STRIKE*exp(-model.rate*T)*cdf(d1-sd)
+    order, cutoff, steps = 20, 256, 64
+    plan = call_quadrature(order, cutoff, EUROPEAN_CALL; T, model)
+    alg = PredictorCorrector(T/steps)
     value = call_value(plan, _ -> alg)
     error = abs(value.call-exact)
     @assert error < 1e-10
-    write_asian_csv(dir, "black-scholes.csv", [(; T=MATURITY, K=STRIKE, variance=model.v0,
+    write_asian_csv(price_directory(dir, T), "black-scholes.csv", [(; T, K=STRIKE, variance=model.v0,
                     rate=model.rate, steps, order, cutoff, call=value.call, exact, error)])
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
     dir = isempty(ARGS) ? joinpath(get(ENV, "CAPUTO_RESULTS_DIR", joinpath(pwd(), "paper-results")), "european") : only(ARGS)
-    price_convergence(dir, EUROPEAN_CALL)
-    check_black_scholes(dir)
+    for T in PRICE_MATURITIES
+        price_convergence(dir, EUROPEAN_CALL, T)
+        check_black_scholes(dir, T)
+    end
 end

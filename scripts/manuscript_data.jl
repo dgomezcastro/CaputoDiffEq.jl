@@ -19,24 +19,26 @@ mktempdir() do scratch
         output = joinpath(scratch,"T"*T)
         run_experiment("paper_figures.jl",output; settings=("CAPUTO_FINAL_TIME"=>T,))
         cp(joinpath(output,"benchmark-data.csv"),joinpath(figure_runs,"benchmark-T"*T*".csv");force=true)
-        if T == "20"
-            for file in ("finance-trajectories.csv","trajectory-reference.csv","reference-finance.csv")
-                cp(joinpath(output,file),joinpath(results,file);force=true)
-            end
+        reference_dir = T == "20" ? results : mkpath(joinpath(results,"short-horizon-benchmarks","T"*T))
+        for file in ("reference-finance.csv", "run-metadata.txt")
+            cp(joinpath(output,file),joinpath(reference_dir,file);force=true)
         end
     end
     run_experiment("linear_work_precision.jl",results)
-    short_references = ("CAPUTO_SHORT_REFERENCES"=>scratch,)
-    run_experiment("short_horizon_adaptive.jl",results; settings=short_references)
     run_experiment("geometric_asian_ode.jl",asian)
-    run_experiment("transform_work_precision.jl",results; settings=short_references)
     factors = joinpath(scratch,"factors")
     run_experiment("weak_markovian_horizons.jl",factors)
     cp(joinpath(factors,"horizon-diagnostic.csv"),joinpath(figure_runs,"horizon-diagnostic.csv");force=true)
+    checks = mkpath(joinpath(results,"weak-markovian-horizons"))
+    for file in ("reference-checks.csv", "solver-checks.csv", "time-refinement.csv", "run-metadata.txt")
+        cp(joinpath(factors,file),joinpath(checks,file);force=true)
+    end
 end
 
-run_experiment("geometric_asian_price_convergence.jl",asian)
-run_experiment("european_price_convergence.jl",joinpath(results,"european"))
+prices = joinpath(results,"call-prices")
+run_experiment("european_price_convergence.jl",joinpath(prices,"european"))
+run_experiment("geometric_asian_price_convergence.jl",joinpath(prices,"geometric-asian"))
+run(`$(Base.julia_cmd()) --threads=1 --startup-file=no --project=$project $(joinpath(@__DIR__, "pricing_timings.jl")) $prices`)
 
 # The comparison tables also use the previously published relaxation and
 # European validation protocols. The factor study reads the fine T=20 reference.

@@ -1,5 +1,5 @@
 # Time each pricing setting in a fresh single-threaded Julia process.
-include("european_price_convergence.jl")
+include(joinpath(@__DIR__, "european_call.jl"))
 using LinearAlgebra
 
 # Each interval counted here surrounds only the public ODE solve. The outer
@@ -87,8 +87,8 @@ function time_call_prices(root)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    Threads.nthreads() == 1 || error("Run pricing_timings.jl with --threads=1")
+    Threads.nthreads() == 1 || error("Run price_timings.jl with --threads=1")
     root = only(ARGS)
     time_call_prices(root)
-    run(`python3 $(joinpath(@__DIR__, "merge_pricing_times.py")) $root`)
+    run(`python3 $(joinpath(@__DIR__, "merge_price_timings.py")) $root`)
 end

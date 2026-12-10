@@ -1,5 +1,5 @@
-# Run from the archived CaputoDiffEq checkout:
-# julia --project=. scripts/factor_time_validation.jl [output.csv]
+# Matched time steps for the weak-Markovian factors (Table 5):
+#   julia --project=. scripts/weak-markovian/factor_time.jl [OUTPUT_CSV]
 using CaputoDiffEq, OrdinaryDiffEq, LinearAlgebra, SpecialFunctions, MittagLeffler
 using Printf
 import SciMLBase
@@ -15,7 +15,7 @@ linear_du(u,p,t) = -1.0
 riccati(u, p, t) = -(1 + im)/2 + (-1.15 - 0.64*0.39im)*u + (0.39^2/2)*u^2
 riccati_du(u,p,t) = -1.15 - 0.64*0.39im + 0.39^2*u
 
-# Same subtraction and restoration of the leading term as paper_figures.jl.
+# Same subtraction and restoration of the leading term as european-reference/reference_trajectories.jl.
 function riccati_reference()
     times = Float64[]
     values = ComplexF64[]
@@ -37,7 +37,7 @@ function riccati_reference()
 end
 
 # Independent stiff factor solution using the weighted variables and exact
-# Jacobian of weak_markovian_horizons.jl, evaluated at the common sample times.
+# Jacobian of kernel_horizons.jl, evaluated at the common sample times.
 function factor_reference(problem, df, c, rates)
     rhs(y, p, t) = -rates .* y .+ c .* problem.f(problem.u0+sum(y), p, t)
     jac(y, p, t) = c * transpose(fill(df(problem.u0+sum(y),p,t), length(c))) - Diagonal(rates)

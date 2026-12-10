@@ -1,4 +1,4 @@
-# Post-solve certificate for the two scalar examples with alpha = 3/5 and T=1.
+# Exact post-solve error bound for the two scalar examples with alpha = 3/5 and T=1.
 # All inputs to the convolution are the exact dyadic values stored by the solver.
 const PCExact = Rational{BigInt}
 const PCScale = big(2)^96

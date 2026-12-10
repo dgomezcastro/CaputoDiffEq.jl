@@ -1,5 +1,5 @@
-# From the reviewed CaputoDiffEq checkout, use
-# julia --project=. scripts/check_adaptive_pc.jl
+# Runs of the PC acceptance test (Table 3). From the package checkout:
+#   julia --project=. scripts/pc-acceptance/acceptance_runs.jl > pc-acceptance.csv
 # The archived environment can also be used with the checkout as argument.
 using SpecialFunctions, MittagLeffler, Printf
 
@@ -7,7 +7,7 @@ solver_dir = isempty(ARGS) ? dirname(Base.active_project()) : only(ARGS)
 weights = joinpath(solver_dir, "src", "integral", "RLIntegral.jl")
 isfile(weights) || error("Supply the reviewed CaputoDiffEq checkout as the script argument")
 include(weights)
-include("audit_pc_trajectory.jl")
+include(joinpath(@__DIR__, "exact_audit.jl"))
 
 # Scalar verification of the PC acceptance rule. The bound is evaluated
 # in Float64. Comparisons below measure discretisation error.

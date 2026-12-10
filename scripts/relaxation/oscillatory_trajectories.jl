@@ -1,8 +1,10 @@
-# julia --project=. scripts/forced_relaxation.jl /path/to/Overleaf/figures/reproducibility
+# Sampled trajectory errors for oscillatory relaxation (Table 1) and checks of
+# its reference solution:
+#   julia --project=. scripts/relaxation/oscillatory_trajectories.jl OUTPUT_DIR
 using CaputoDiffEq, QuadGK, SpecialFunctions, Statistics
 
 module BenchmarkMeshes
-include("common_grid.jl")
+include(joinpath(@__DIR__, "..", "shared", "mesh_comparison.jl"))
 end
 
 const T = 20.0

@@ -1,10 +1,11 @@
-# ODE benchmarks for the fixed-strike Asian transform, zeta=i and w=0.
-include("geometric_asian.jl")
+# Padé reference and ODE checks for the geometric Asian transform at zeta=i:
+#   julia --project=. scripts/asian-reference/asian_reference.jl [OUTPUT_DIR]
+include(joinpath(@__DIR__, "..", "shared", "rough_heston.jl"))
 module MeshExperiments
-include("common_grid.jl")
+include(joinpath(@__DIR__, "..", "shared", "mesh_comparison.jl"))
 end
 module FactorExperiments
-include("factor_time_validation.jl")
+include(joinpath(@__DIR__, "..", "weak-markovian", "factor_time.jl"))
 end
 using LinearAlgebra, Statistics
 

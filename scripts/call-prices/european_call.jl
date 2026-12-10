@@ -1,5 +1,5 @@
 # Work and precision for the European call with the same inputs as the Asian call.
-include("geometric_asian_price_convergence.jl")
+include(joinpath(@__DIR__, "price_convergence.jl"))
 
 function european_problem(T, w, model=ASIAN)
     p = merge(model, (; a=(w^2-w)/2, b=model.rho*model.nu*w-model.kappa))

@@ -1,5 +1,6 @@
-# Generate raw observations for the manuscript PGFPlots figures.
-# Run: julia --project=. scripts/paper_figures.jl /path/to/output-directory
+# Graded PC reference trajectories of the European Riccati equation, with
+# work-precision observations at the same horizon:
+#   CAPUTO_FINAL_TIME=T julia --project=. scripts/european-reference/reference_trajectories.jl OUTPUT_DIR
 # The adaptive rules are heuristic, as described in the manuscript.
 using CaputoDiffEq
 using SpecialFunctions, MittagLeffler, QuadGK
@@ -27,7 +28,7 @@ REPEATS >= 1 || error("CAPUTO_TIMING_REPEATS must be positive")
 REFERENCE_N >= 1024 || error("CAPUTO_REFERENCE_N must be at least 1024")
 const RECORDS = NamedTuple[]
 const KERNEL_RECORDS = NamedTuple[]
-include("riccati_interpolation.jl")
+include(joinpath(@__DIR__, "..", "shared", "reference_interpolation.jl"))
 
 graded_grid(T, N, r) = T .* (collect(0:N) ./ N) .^ r
 
@@ -225,7 +226,7 @@ open(joinpath(OUTPUT,"run-metadata.txt"),"w") do io
     println(io,"Reference comparison N=",REFERENCE_N," versus N=",2REFERENCE_N,
         " maximum difference at fine nodes with singularity-corrected interpolation: ",reference_difference)
     println(io,"Reference refinement / smallest displayed Riccati error: ",reference_error_ratio)
-    println(io,"Reference refinement is an empirical check, not a certified error bound.")
+    println(io,"Reference refinement is an empirical check, not a proved error bound.")
     println(io,"Errors: maximum at each solver's own nodes; terminal errors also saved; no interpolation of test solutions.")
     println(io,"Adaptive AB1 and PC dtmax=sqrt(epsilon); exact analytic startup indicators.")
     println(io,"Trajectory plot: PC dtmax=Inf, epsilon=",trajectory_tolerances,"; heuristic, no tolerance guarantee.")

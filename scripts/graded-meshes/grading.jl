@@ -1,5 +1,5 @@
-# Run in the archived CaputoDiffEq.jl checkout with its resolved environment:
-# julia --project=. scripts/graded_validation.jl [output-directory]
+# Grading tests at the PC threshold (Table 2):
+#   julia --project=. scripts/graded-meshes/grading.jl [OUTPUT_DIR]
 using CaputoDiffEq, SpecialFunctions, MittagLeffler
 
 function write_rows(directory, filename, rows)
@@ -26,7 +26,7 @@ function relaxation_reference(alpha)
 end
 
 module RiccatiCheck
-include("check_riccati_reference.jl")
+include(joinpath(@__DIR__, "..", "shared", "european_riccati_pade.jl"))
 end
 
 function riccati_reference()

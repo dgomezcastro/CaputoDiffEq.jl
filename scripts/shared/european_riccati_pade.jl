@@ -1,5 +1,6 @@
-# Run with the archived Julia project, e.g. from this directory:
-# julia --project=. scripts/check_riccati_reference.jl
+# Padé reference for the European Riccati equation at T=20, and a check of the
+# saved graded PC reference trajectories against it:
+#   CAPUTO_RESULTS_DIR=RESULTS julia --project=. scripts/shared/european_riccati_pade.jl
 using LinearAlgebra
 using Printf
 using SpecialFunctions
@@ -50,7 +51,7 @@ function minimum_denominator_bound(q, horizon, alpha)
                    for (left, right) in zip(grid, Iterators.drop(grid, 1)))
 end
 
-# Evaluate the archived reference using the reconstruction in paper_figures.jl.
+# Evaluate the archived reference using the reconstruction in european-reference/reference_trajectories.jl.
 function comparison_grid_error(times, values, pade, alpha)
     leading = (-0.5 - 0.5im) / gamma(1.75)
     remainder = values .- leading .* times .^ 0.75

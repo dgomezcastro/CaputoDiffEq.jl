@@ -26,12 +26,12 @@ def build_tables(root):
     asian = root / "geometric-asian"
     figures = root / "figure-runs"
 
-    certified = sorted(read(root / "certified-pc.csv"),
+    acceptance = sorted(read(root / "pc-acceptance.csv"),
                        key=lambda r: (r["problem"], -float(r["tolerance"])))
     forcing = {"linear": "Relaxation", "quadratic_forcing": "Quadratic"}
-    write(tables / "certified-pc.csv", "forcing tol accepted rejected bound nodal", (
+    write(tables / "pc-acceptance.csv", "forcing tol accepted rejected bound nodal", (
         (forcing[r["problem"]], r["tolerance"], r["accepted"], r["rejected"],
-         r["audited_bound"], r["nodal_error"]) for r in certified))
+         r["audited_bound"], r["nodal_error"]) for r in acceptance))
 
     common = read(root / "common-grid.csv") + read(asian / "common-grid.csv")
     benchmarks = read(figures / "benchmark-T20.csv")

@@ -1,5 +1,6 @@
 # Work and precision for one continuously monitored fixed-strike geometric Asian call.
-include("geometric_asian.jl")
+#   julia --project=. scripts/call-prices/price_convergence.jl OUTPUT_DIR
+include(joinpath(@__DIR__, "..", "shared", "rough_heston.jl"))
 
 const PRICE_MATURITIES = (0.1, 1.0, 20.0)
 

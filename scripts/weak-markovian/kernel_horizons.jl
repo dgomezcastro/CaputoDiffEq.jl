@@ -1,6 +1,6 @@
 # Compare legacy and practical weak-Markovian kernels across three horizons.
 # Run from the repository root:
-#   julia --project=. scripts/weak_markovian_horizons.jl [output-directory]
+#   julia --project=. scripts/weak-markovian/kernel_horizons.jl [OUTPUT_DIR]
 # Regenerate all Riccati references (32768/65536 graded steps by default,
 # coarse count set by CAPUTO_REFERENCE_N); no external data are read.
 using CaputoDiffEq, OrdinaryDiffEq, SpecialFunctions, MittagLeffler
@@ -10,7 +10,7 @@ import SciMLBase
 const OUT=abspath(isempty(ARGS) ? joinpath(get(ENV, "CAPUTO_RESULTS_DIR", joinpath(pwd(), "paper-results")),"weak-markovian-horizons") : ARGS[1])
 mkpath(OUT)
 const TIME_STEPS=1024
-# Same reference resolution as scripts/paper_figures.jl.
+# Same reference resolution as european-reference/reference_trajectories.jl.
 const COARSE_REFERENCE_STEPS=parse(Int,get(ENV,"CAPUTO_REFERENCE_N","32768"))
 const FINE_REFERENCE_STEPS=2COARSE_REFERENCE_STEPS
 COARSE_REFERENCE_STEPS>=1024 || error("CAPUTO_REFERENCE_N must be at least 1024")
@@ -244,7 +244,7 @@ open(joinpath(OUT,"run-metadata.txt"),"w") do io
     println(io,"Riccati references are regenerated for every horizon with ",FINE_REFERENCE_STEPS,
         " graded predictor-corrector steps and ",COARSE_REFERENCE_STEPS,"-step refinement checks; grading exponent (1+alpha)/alpha.")
     println(io,"Reference interpolation subtracts and restores f(u0,p,0)*t^alpha/Gamma(alpha+1). Reference CSV hashes and measured discrepancies are in reference-checks.csv.")
-    println(io,"Reference, quadrature, and ODE solver checks are empirical, not certified bounds.")
+    println(io,"Reference, quadrature, and ODE solver checks are empirical, not proved bounds.")
     println(io,"Legacy target21 means m=3,n=7 with original horizon-independent endpoints and unoptimised zero mode.")
     println(io,"Practical targets21/127/255 (all horizons) and63 (T=20) mean the requested positive-node budget, rule=:practical, T=problem.T, optimize_zero=true. Actual m,n and total factor counts are recorded.")
     println(io,"The practical interval bounds use the nominal target_N, not the rounded m*n: lower=(0.65/T)*exp(3.1*H-1.8*sqrt(target_N)/((1.5-H)*A)), upper=exp(3*H^(-0.4)+1.8*sqrt(target_N)/(H*A))/T, H=alpha-0.5, A=sqrt(1/H+1/(1.5-H)).")

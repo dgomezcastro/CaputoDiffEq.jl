@@ -1,7 +1,8 @@
-# julia --project=. scripts/certify_riccati_reference.jl
-# Certify the computed [40/40] approximant on 0 <= t <= 20, for the
-# exact decimal Riccati parameters in the manuscript.
-include("check_riccati_reference.jl")
+#   CAPUTO_RESULTS_DIR=RESULTS julia --project=. scripts/european-reference/pade_bound.jl
+# Bound the error of the computed [40/40] approximant on 0 <= t <= 20, for the
+# exact decimal Riccati parameters in the manuscript, and of the saved
+# reference trajectories in RESULTS.
+include(joinpath(@__DIR__, "..", "shared", "european_riccati_pade.jl"))
 
 const Exact = Rational{BigInt}
 const ComplexExact = Complex{Exact}
@@ -124,7 +125,7 @@ function bound_saved_values(w, derivative_bound, residual_bound, times, values, 
     @printf("verified %d saved values below %.5g\n", length(times), Float64(target))
 end
 
-function certificate()
+function bound_pade_error()
     r40 = diagonal_pade(riccati_coefficients(96), 40)
     w = witness_polynomial(r40, 96)
     # Interpret the high-precision Padé coefficients as exact dyadics.
@@ -173,4 +174,4 @@ function certificate()
     end
 end
 
-setprecision(certificate, BigFloat, 1024)
+setprecision(bound_pade_error, BigFloat, 1024)

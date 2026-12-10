@@ -210,142 +210,27 @@ failures. Independent full-time kernel integrals also reproduce the practical
 nodes within `2e-6`. These regression checks complement the mathematical analysis;
 they do not prove the adaptive estimator reliable.
 
-The manuscript experiment drivers live in `scripts/`. To regenerate the CSV
-inputs for all eight LaTeX figures and all eight numerical tables, pass the
-Overleaf reproducibility directory from the package checkout.
+The manuscript experiment drivers live in `scripts/`, in one folder per
+figure or table. `scripts/README.md` lists each folder, the manuscript item it
+produces and its outputs. To regenerate all raw data from the package
+checkout, pass a fresh results folder and the manuscript's archived
+`figures/reproducibility` folder:
 
 ```sh
-julia --project=. scripts/manuscript_data.jl /path/to/Overleaf/figures/reproducibility
+julia --startup-file=no --project=. scripts/run_all.jl /path/to/results /path/to/Overleaf/figures/reproducibility
 ```
 
-The manuscript builds the figures with PGFPlots and reads the table CSVs
-with PGFPlotstable and booktabs. To rebuild only the eight table CSVs from
-existing raw measurements, run
-`python3 scripts/manuscript_tables.py /path/to/Overleaf/figures/reproducibility`.
-The exporter uses the Python standard library. For the Asian application, pass the same `geometric-asian/`
-output directory to the two experiment drivers:
-
-```sh
-julia --project=. scripts/geometric_asian_ode.jl /path/to/Overleaf/figures/reproducibility/geometric-asian
-julia --project=. scripts/geometric_asian_price_convergence.jl /path/to/Overleaf/figures/reproducibility/geometric-asian
-```
-
-The first compares the nonautonomous Riccati equation at `w=0`, `zeta=i`
-against a diagonal Padé reference at three horizons. The second measures
-error, total accepted intervals and full pricing time for a one-year call
-on the continuously monitored geometric average with spot and strike 100.
-It writes the reference refinements separately from the plotted valuations.
-Run `scripts/european_price_convergence.jl` with the sibling `european/` output
-directory for the corresponding European call, including a constant-variance
-Black–Scholes check. Both calls use the same model, strike and maturity.
-The earlier multi-strike price sweep remains available in `geometric_asian.jl`.
-
-`forced_relaxation.jl` takes the Overleaf reproducibility directory and compares
-adaptive, uniform and power-graded PC on a half-order relaxation equation
-driven by `sin(4 atan(40(t-10)))`. It compares the affine trajectories at
-equal interval counts against a separately integrated resolvent convolution.
-The common sampling grid resolves the rapid oscillations and the initial
-square-root term. The CSV files record a step-response check of the reference,
-the effect of refining the sampling grid and independent three-horizon
-work–precision curves. At half order the 21- and 253-factor runs use the
-Abi Jaber geometric kernels.
-
-Figure 2 uses a median solve-time budget of 0.1 seconds for all eight methods.
-Run `julia --project=. scripts/forced_work_precision.jl /path/to/Overleaf/figures/reproducibility`.
-The three benchmark CSVs in `forced-work/` contain the measured runs shown
-in both panels. The accompanying timing trials record the three individual
-solve times for each setting tested, including the points used to locate the
-time limit. Kernel fitting and reference quadrature are outside the timings.
-
-For the initial short-horizon Riccati curves and the cap-sensitivity checks, run
-`julia --project=. scripts/short_horizon_adaptive.jl /path/to/Overleaf/figures/reproducibility`.
-At each horizon each controller halves the indicator scale until it first
-accepts at least 512 intervals. The step cap is
-`min(1,T)*sqrt(epsilon)`. The `adaptive-short/` CSVs contain the plotted
-observations and the comparisons with the absolute and infinite caps. The
-standalone run reads the European reference grids from
-`short-horizon-benchmarks/` in the Overleaf archive. The full manuscript
-driver uses the reference grids it generates in the same run.
-
-To extend the European and geometric Asian transform curves in Figures 3 and 5, run
-`julia --project=. scripts/transform_work_precision.jl /path/to/Overleaf/figures/reproducibility`.
-The driver keeps the baseline records from `figure-runs/`, `geometric-asian/`,
-and `adaptive-short/`. It refines every curve whose last measured solve
-takes less than 0.15 s and saves the combined plot inputs in `transform-work/`,
-along with the three warmed times for every new setting and the Padé evaluation checks.
-
-For the standalone grading, common-grid,
-factor, and reference checks, set `CAPUTO_RESULTS_DIR` to the same Overleaf
-reproducibility directory to find stored inputs and route outputs.
-
-To regenerate the raw linear and European observations at one horizon:
-
-```sh
-julia --project=. scripts/paper_figures.jl /path/to/results
-```
-
-The driver uses the public package API. It specifies the linear experiment
-(`α=0.6`, `T=20`, `u0=0`) and the fractional Riccati experiment (`α=0.75`,
-`T=20`, `u0=0`, `ξ=1`, `ρ=-0.64`, `ν=0.39`, `κ=1.15`). The linear reference
-uses the Mittag–Leffler function. The Riccati reference uses two refined
-graded predictor–corrector grids and records their difference; this is an
-empirical reference check, not a certified error bound.
-
-The weak-Markovian benchmark curves use the practical preset with positive-node
-targets 21 and 255. Their actual factor counts are 22 and 257 for the linear
-problem, and 21 and 253 for the Riccati problem. Both use identical IMEX time
-grids; the larger-factor curve is not claimed to be a fully converged solution.
-
-The reported errors are maxima at each solver's own nodes. Timings are
-medians of three warmed runs, excluding compilation and exponential-kernel
-setup; setup time is recorded separately. Both adaptive comparisons use
-`dtmax=sqrt(ε)`. The trajectory figure separately shows the uncapped
-predictor–corrector controller. `CAPUTO_TIMING_REPEATS` and
-`CAPUTO_REFERENCE_N` override the number of repetitions and the coarse
-reference resolution (the default is 32768; the fine grid uses twice that).
-`CAPUTO_FINAL_TIME` changes the final time for both problems (default: 20).
-Prescribed-grid methods use `N = 64, 128, 256, 512, 1024` intervals. The
-uniform and graded predictor–corrector runs also use the mesh sizes listed in
-`CAPUTO_PC_EXTRA_N` (default: `2048,4096`), so that their error–time curves
-cover a wider range of solve times; an empty value disables them. The
-reference default keeps the refinement difference below 5% of the smallest
-displayed Riccati error for these finer meshes. Setting
-`CAPUTO_REFERENCE_N=8192 CAPUTO_PC_EXTRA_N=` restores the earlier five-mesh
-configuration.
-The output includes data, source/driver hashes, Julia and hardware details,
-the resolved Julia environment, kernel `L¹` errors, and the reference-refinement difference. The old notebooks are exploratory
-records and do not contain all methods or the finance driver used in the
-paper's original graphics.
-
-A separate study compares practical weak-Markovian factor budgets, retaining
-the legacy kernel as a background diagnostic
-at `T=0.1, 1, 20`:
-
-```sh
-julia --project=. scripts/weak_markovian_horizons.jl /path/to/horizon-results
-```
-
-It separates finite-factor solution error, IMEX time-integration error, and
-total error on a common uniform grid, and reports absolute and relative
-kernel `L¹` errors. Both factor references use stiff ODE solvers in weighted
-physical coordinates, with exact Jacobians, tighter-tolerance checks and an
-independent stiff solver. A Float64 spectral calculation is recorded only
-as a diagnostic: large decay-rate ranges can make it inaccurate. The
-practical kernels use the requested horizon and optimised zero mode;
-legacy kernels retain their unit-horizon parameters. Source hashes and
-reference checks are saved with the results. The Riccati references are
-regenerated at the resolution of `paper_figures.jl` (`CAPUTO_REFERENCE_N`,
-default 32768, with a fine grid of twice that). The main diagnostic plot shows
-both practical factor budgets; target 127 provides an intermediate check and
-time-refinement.csv compares target 255 at 1024/4096 IMEX steps on common nodes.
-The paper's earlier baseline
-figures, data and source snapshot are preserved in its
-`figures/reproducibility/baseline-fixed-kernel/` archive.
-Short-horizon full comparisons can also be generated with
-`CAPUTO_FINAL_TIME=0.1` or `CAPUTO_FINAL_TIME=1` and `paper_figures.jl`.
+The reported errors are maxima at each solver's own nodes unless a driver
+states otherwise. The timings shown in the manuscript are arithmetic means of
+three warmed single-thread runs, excluding compilation, mesh generation and
+exponential-kernel setup.
+Reference refinements and solver checks are empirical; only the Padé bound
+of the European reference and the PC acceptance audit are proved bounds.
 
 AI-assisted review and implementation changes were made with OpenAI Codex.
 The paper's Declaration of AI assistance records the current scope of that
 work. Julia generates the numerical observations and LaTeX renders the manuscript figures.
-The minimum-version `[compat]` bounds and the finer predictor–corrector
-meshes in the figure driver were added later with Anthropic's Claude Code.
+The minimum-version `[compat]` bounds, the finer predictor–corrector meshes
+in the figure driver, the in-place history updates for vector states, the
+`norm` keyword of the adaptive methods and the reorganisation of `scripts/`
+were added later with Anthropic's Claude Code.

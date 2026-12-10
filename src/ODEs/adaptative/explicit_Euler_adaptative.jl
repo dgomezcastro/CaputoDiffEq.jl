@@ -119,6 +119,7 @@ function solve(prob::CaputoODEProblem, alg::ExplicitEulerAdaptative)
     iszero(T) && return CaputoODESolution(u, t)
     invgammaα1 = inv(gamma(prob.α + 1))
     q = _startup_indicator(prob, alg, u0, g[1], t[1], invgammaα1)
+    difference = _state_buffer(u0)
     while t[end] < T
         length(t) - 1 < alg.n_max ||
             error("adaptive AB1 reached n_max=$(alg.n_max) before T; increase n_max or revise the controller")
@@ -126,7 +127,7 @@ function solve(prob::CaputoODEProblem, alg::ExplicitEulerAdaptative)
         tnew = _adaptive_time(t[end], T, alg.dtmax, candidate)
         unew = _adams_step(prob, u0, t, tnew, g, false; invgammaα1)
         gnew = _rhs(prob, unew, tnew)
-        q = _indicator_norm(alg, gnew - g[end]) / (tnew - t[end])^prob.α
+        q = _indicator_norm(alg, _difference!(difference, gnew, g[end])) / (tnew - t[end])^prob.α
         isfinite(q) || throw(DomainError(q, "adaptive indicator is not finite"))
         push!(t, tnew)
         push!(u, unew)

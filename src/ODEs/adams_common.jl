@@ -37,10 +37,32 @@ function _initial_state_data(prob, t0)
     return _copy_state(u0), _copy_state(convert(typeof(u0), g0))
 end
 
-function _rhs(prob, u, t)
+# Stored right-hand-side values are copied, so that a value returned by `f`
+# cannot alias a later one. A value that is used once and then discarded,
+# such as the forcing at the predictor, does not need the copy.
+function _rhs(prob, u, t; copy::Bool = true)
     g = _check_rhs_shape(u, prob.f(u, prob.p, t))
     _check_finite_state(g, "right-hand side at t=$t")
-    return _copy_state(convert(typeof(u), g))
+    g = convert(typeof(u), g)
+    return copy ? _copy_state(g) : g
+end
+
+# Work arrays allocated once per solve. A state that is not an `Array` uses
+# freshly computed values instead, as a scalar does.
+_state_buffer(x) = nothing
+_state_buffer(x::Array) = similar(x)
+
+"""Return a copy of `x`, written into `buffer` when there is one."""
+_copy_state!(::Nothing, x) = _copy_state(x)
+_copy_state!(buffer::Array, x) = copyto!(buffer, x)
+
+"""Return `a - b`, written into `buffer` when there is one."""
+_difference!(::Nothing, a, b) = a - b
+function _difference!(buffer::Array, a, b)
+    @inbounds for k in eachindex(buffer, a, b)
+        buffer[k] = a[k] - b[k]
+    end
+    return buffer
 end
 
 function _validate_step(dt)
@@ -146,8 +168,10 @@ function _pc_last_cell(predictor::Array, value::Array, left, right, current)
     return predictor, value
 end
 
+# `buffer` is an optional work array from `_state_buffer`, reused for the
+# predictor at every step of a solve.
 function _adams_step(prob, u0, t, tnew, g, corrector;
-                     cache = nothing, invgammaα1 = inv(gamma(prob.α + 1)))
+                     cache = nothing, invgammaα1 = inv(gamma(prob.α + 1)), buffer = nothing)
     n = length(t)
     value = _copy_state(u0)
     if !corrector
@@ -159,7 +183,7 @@ function _adams_step(prob, u0, t, tnew, g, corrector;
         end
         return _check_finite_state(value, "solution at t=$tnew")
     end
-    predictor = _copy_state(u0)
+    predictor = _copy_state!(buffer, u0)
     for i in 1:n-1
         left, right = cache === nothing ?
             _rl_cell_weights(prob.α, tnew, t[i], t[i+1], invgammaα1) : cache[n-i+1]
@@ -169,7 +193,7 @@ function _adams_step(prob, u0, t, tnew, g, corrector;
         _rl_cell_weights(prob.α, tnew, t[n], tnew, invgammaα1) : cache[1]
     predictor, value = _pc_last_cell(predictor, value, left, diagonal, g[n])
     _check_finite_state(predictor, "predictor at t=$tnew")
-    value = _add_scaled(value, diagonal, _rhs(prob, predictor, tnew))
+    value = _add_scaled(value, diagonal, _rhs(prob, predictor, tnew; copy = false))
     return _check_finite_state(value, "solution at t=$tnew")
 end
 
@@ -185,11 +209,12 @@ function _solve_adams(prob, mesh, corrector)
     h = mesh isa Real ? convert(eltype(t), mesh) : nothing
     invgammaα1 = inv(gamma(prob.α + 1))
     cache = h === nothing ? nothing : _adams_cache(prob.α, h, length(t)-1, corrector, invgammaα1)
+    buffer = corrector ? _state_buffer(u0) : nothing
     # Paper node k is stored at Julia index k+1.
     for k in 1:length(t)-1
         rowcache = h !== nothing && t[k+1] == k * h ? cache : nothing
         u[k+1] = _adams_step(prob, u0, @view(t[1:k]), t[k+1], @view(g[1:k]),
-                            corrector; cache = rowcache, invgammaα1)
+                            corrector; cache = rowcache, invgammaα1, buffer)
         g[k+1] = _rhs(prob, u[k+1], t[k+1])
     end
     return CaputoODESolution(u, t)

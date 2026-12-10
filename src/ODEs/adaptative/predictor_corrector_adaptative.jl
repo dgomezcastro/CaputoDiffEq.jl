@@ -35,6 +35,25 @@ struct PredictorCorrectorAdaptative{A,E,D,I,N} <: CaputoOrdinaryDiffEqAdaptative
 end
 const PredictorCorrectorAdaptive = PredictorCorrectorAdaptative
 
+"""
+First and second divided differences of the three newest forcing values,
+written into `slope` and `curvature` when these are work arrays.
+"""
+function _divided_differences!(::Nothing, ::Nothing, newest, previous, oldest,
+                               hlast, hprevious, span)
+    slope = (newest - previous) / hlast
+    return slope, 2 * (slope - (previous - oldest) / hprevious) / span
+end
+function _divided_differences!(slope::Array, curvature::Array, newest, previous, oldest,
+                               hlast, hprevious, span)
+    @inbounds for k in eachindex(slope, curvature, newest, previous, oldest)
+        s = (newest[k] - previous[k]) / hlast
+        slope[k] = s
+        curvature[k] = 2 * (s - (previous[k] - oldest[k]) / hprevious) / span
+    end
+    return slope, curvature
+end
+
 function solve(prob::CaputoODEProblem, alg::PredictorCorrectorAdaptative)
     T, t, u, g, u0 = _adaptive_state_data(prob, alg)
     iszero(T) && return CaputoODESolution(u, t)
@@ -42,6 +61,7 @@ function solve(prob::CaputoODEProblem, alg::PredictorCorrectorAdaptative)
     q0 = _startup_indicator(prob, alg, u0, g[1], t[1], invgammaα1)
     initial_candidate = iszero(q0) ? oftype(alg.ε, Inf) : (alg.ε / q0)^(1 / prob.α)
     h0 = oftype(T, min(T, alg.dtmax, initial_candidate))
+    predictor, slope, curvature = _state_buffer(u0), _state_buffer(u0), _state_buffer(u0)
     while t[end] < T
         accepted = length(t) - 1
         accepted < alg.n_max ||
@@ -51,10 +71,9 @@ function solve(prob::CaputoODEProblem, alg::PredictorCorrectorAdaptative)
         else
             hlast = t[end] - t[end-1]
             hprevious = t[end-1] - t[end-2]
-            slope = (g[end] - g[end-1]) / hlast
-            curvature = 2 * (slope - (g[end-1] - g[end-2]) / hprevious) /
-                        (t[end] - t[end-2])
-            η1, η2 = _indicator_norm(alg, slope), _indicator_norm(alg, curvature)
+            η1, η2 = _divided_differences!(slope, curvature, g[end], g[end-1], g[end-2],
+                                           hlast, hprevious, t[end] - t[end-2])
+            η1, η2 = _indicator_norm(alg, η1), _indicator_norm(alg, η2)
             isfinite(η1) && isfinite(η2) ||
                 throw(DomainError((η1, η2), "adaptive derivative indicators are not finite"))
             hAB1 = iszero(η1) ? oftype(alg.ε, Inf) : alg.ε / (invgammaα1 * η1)
@@ -62,7 +81,7 @@ function solve(prob::CaputoODEProblem, alg::PredictorCorrectorAdaptative)
             candidate = min(hAB1, hAM2)
         end
         tnew = _adaptive_time(t[end], T, alg.dtmax, candidate)
-        unew = _adams_step(prob, u0, t, tnew, g, true; invgammaα1)
+        unew = _adams_step(prob, u0, t, tnew, g, true; invgammaα1, buffer = predictor)
         gnew = _rhs(prob, unew, tnew)
         push!(t, tnew)
         push!(u, unew)

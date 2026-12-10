@@ -9,7 +9,7 @@ layout of the manuscript's `figures/reproducibility` folder.
 |---|---|---|---|
 | `relaxation/` | Relaxation work–precision figures (equilibrium and oscillatory forcing) | `relaxation_work.jl` with `oscillatory_work.jl` | `linear-work/`, `forced-work/` |
 | | Sampled trajectory errors for oscillatory relaxation (table) | `oscillatory_trajectories.jl` | `forced-relaxation.csv`, `forced-relaxation/` |
-| `call-prices/` | European and geometric Asian call price figures | `european_call.jl`, `price_convergence.jl`, `price_timings.jl`, then `reference_refinement.py` | `call-prices/` |
+| `call-prices/` | European and geometric Asian call price figures | `call_prices.jl` with `pricing.jl`, then `reference_refinement.py` | `call-prices/` |
 | `graded-meshes/` | Grading tests at the PC threshold (table) | `grading.jl` | `graded-validation/` |
 | | Derivative errors under step reductions (figure) | `step_reductions.py` | `graded-validation/step-reductions.csv` |
 | `pc-acceptance/` | PC acceptance test (table and appendix) | `acceptance_runs.jl`, with `exact_audit.jl` | `pc-acceptance.csv` |

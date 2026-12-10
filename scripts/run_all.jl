@@ -74,9 +74,7 @@ run_driver("common-grid/common_grid_work.jl", results)
 
 # European and geometric Asian call prices (Figures 3 and 4).
 prices = mkpath(joinpath(results, "call-prices"))
-run_driver("call-prices/european_call.jl", joinpath(prices, "european"))
-run_driver("call-prices/price_convergence.jl", joinpath(prices, "geometric-asian"))
-run_driver("call-prices/price_timings.jl", prices)
+run_driver("call-prices/call_prices.jl", prices)
 refinement = joinpath(prices, "reference-refinement.csv")
 cp(joinpath(settings, "call-prices", "reference-refinement.csv"), refinement; force = true)
 run_python("call-prices/reference_refinement.py", refinement, "--max-steps", "262144", "--apply")

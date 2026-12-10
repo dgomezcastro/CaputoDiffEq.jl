@@ -140,6 +140,7 @@ function _solve_adams(prob, mesh, corrector)
     h = mesh isa Real ? convert(eltype(t), mesh) : nothing
     invgammaα1 = inv(gamma(prob.α + 1))
     cache = h === nothing ? nothing : _adams_cache(prob.α, h, length(t)-1, corrector, invgammaα1)
+    # Paper node k is stored at Julia index k+1.
     for k in 1:length(t)-1
         rowcache = h !== nothing && t[k+1] == k * h ? cache : nothing
         u[k+1] = _adams_step(prob, u0, @view(t[1:k]), t[k+1], @view(g[1:k]),

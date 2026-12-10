@@ -36,6 +36,25 @@ function _weak_weights(prob, approximation)
     return c, rates
 end
 
+"""
+One IMEX Euler update of a factor, `z ← (z + h g)/decay`, followed by
+`value ← value + weight z`. A factor stored in an `Array` is updated in place,
+in one pass over its components with the same floating-point operations.
+"""
+function _imex_factor(factor, value, h, g, decay, weight)
+    factor = (factor + h * g) / decay
+    value += weight * factor
+    return factor, value
+end
+function _imex_factor(factor::Array, value::Array, h, g, decay, weight)
+    @inbounds @simd for k in eachindex(factor, value, g)
+        z = (factor[k] + h * g[k]) / decay
+        factor[k] = z
+        value[k] += weight * z
+    end
+    return factor, value
+end
+
 function solve(prob::CaputoODEProblem, alg::WeakLocal{A,<:IMEXEuler}) where {A}
     c, rates = _weak_weights(prob, alg.weak_local_approximation)
     t = _time_grid(prob.T, alg.ode_solver.dt)
@@ -48,8 +67,7 @@ function solve(prob::CaputoODEProblem, alg::WeakLocal{A,<:IMEXEuler}) where {A}
         h = t[j] - t[j - 1]
         value = _copy_state(u0)
         for n in eachindex(c)
-            factors[n] = (factors[n] + h * g) / (1 + h * rates[n])
-            value += c[n] * factors[n]
+            factors[n], value = _imex_factor(factors[n], value, h, g, 1 + h * rates[n], c[n])
         end
         u[j] = _check_finite_state(value, "weak-local solution at t=$(t[j])")
         g = _rhs(prob, u[j], t[j])

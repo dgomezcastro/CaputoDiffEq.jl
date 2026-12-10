@@ -32,4 +32,14 @@
     solve(stacked, alg)
     solve(stacked, longer)
     @test @allocated(solve(stacked, longer)) < 3 * @allocated(solve(stacked, alg))
+
+    # The same holds for the factor updates of a finite exponential kernel.
+    kernel = WeakLocalApproximationBB2023(α, 21; T, rule = :practical)
+    for dt in (T / 64, T / 61.5)
+        alg = WeakLocal(kernel, CaputoDiffEq.IMEXEuler(dt))
+        vector_sol = solve(stacked, alg)
+        for j in eachindex(a)
+            @test getindex.(vector_sol.u, j) == solve(scalar_problem(j), alg).u
+        end
+    end
 end

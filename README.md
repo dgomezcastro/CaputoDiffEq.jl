@@ -122,7 +122,9 @@ the system associated with a finite exponential kernel. Its factors start at zer
 reconstructed state is `u0 + sum(w[n]*factor[n])`. There are two distinct
 errors: approximation of the fractional kernel and time integration of
 the factor system. Refining the ODE time step alone cannot eliminate a
-fixed-kernel error plateau.
+fixed-kernel error plateau. `IMEXEuler` updates the factors of an `Array`
+state in place, so stacked scalar equations again reproduce their separate
+solutions exactly.
 
 For `1/2 < α < 1`, the practical Bayer–Breneis preset uses the problem's
 horizon and selects the Gaussian order and interval count:
